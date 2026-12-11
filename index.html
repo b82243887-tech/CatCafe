@@ -1,0 +1,1443 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>喵喵咖啡廳</title>
+<meta name="claude:search" content="喵喵咖啡廳是一款手機直向的像素風放置街機小遊戲：選糖糖或冰冰當貓店長，在農場採集咖啡豆、牛奶、雞蛋和糖，放進機台做成咖啡、拿鐵、布丁和蛋糕，站在收銀台賣給排隊的貓客人，撿起地上的錢解鎖新區域、升級背包和雇用店員，最後收集華麗蛋糕裝飾聖誕樹。">
+<style>
+/* VOICE  a cosy, playful Christmas phone game for friends
+   IDEA   a little pixel cat café seen from above, farm plots around it
+   PICTURE the live pixel map fills the screen; HUD chips float on top
+   COLOUR grass green ground, warm wood café, coin yellow, Christmas red/green accents
+   TYPE   system rounded sans (PingFang TC / Noto Sans TC), bold for numbers
+   LAYOUT full-bleed canvas, HUD strip at top, hint bubble at bottom, overlays centred */
+html,body{height:100%;margin:0;background:#4f8f3f;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+body{font:15px/1.4 -apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;color:#fff}
+canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block}
+#hud{position:fixed;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top,0px) + 8px) 10px 0;display:flex;flex-direction:column;gap:6px;pointer-events:none}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.chip{background:rgba(35,22,14,.8);border-radius:999px;padding:3px 10px 3px 6px;font-weight:700;font-size:14px;display:flex;align-items:center;gap:5px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.chip.money{font-size:19px;padding:4px 12px 4px 8px;background:#2a1a10;box-shadow:0 2px 0 rgba(0,0,0,.3)}
+.coin{width:16px;height:16px;border-radius:50%;background:#ffd23f;box-shadow:inset -2px -2px 0 #d99a00}
+.ic{width:18px;height:18px;image-rendering:pixelated}
+.sw{width:12px;height:12px;border-radius:3px}
+.chip.full{background:#b8461b}
+.chip[hidden]{display:none}
+.spacer{flex:1}
+.hbtn{pointer-events:auto;border:0;background:rgba(35,22,14,.8);color:#fff;border-radius:999px;font:700 13px/1 inherit;padding:8px 12px;min-height:34px}
+#toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 150px);transform:translateX(-50%);background:#fff6df;color:#4a2a12;font-weight:800;padding:8px 16px;border-radius:14px;box-shadow:0 4px 0 #c98b3a;opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap;font-size:15px}
+#toast.on{opacity:1}
+#hint{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 22px);transform:translateX(-50%);background:#fff6df;color:#4a2a12;font-weight:800;font-size:16px;padding:9px 16px;border-radius:16px;box-shadow:0 4px 0 #c98b3a;pointer-events:none;white-space:nowrap;transition:opacity .3s;opacity:0}
+#hint.on{opacity:1}
+.ov{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(30,45,25,.74);padding:20px}
+.ov[hidden]{display:none}
+.card{background:#fff6df;color:#4a2a12;border-radius:22px;padding:24px 22px;max-width:350px;width:100%;text-align:center;box-shadow:0 8px 0 #c98b3a}
+.card h1{margin:0 0 6px;font-size:36px;line-height:1.05;letter-spacing:-.02em}
+.card p{margin:6px 0;font-size:15px}
+.card .small{font-size:13px;color:#8a6040}
+#photo{display:block;width:100%;max-width:300px;margin:10px auto 4px;image-rendering:pixelated;background:#fff;padding:8px 8px 8px;border-radius:4px;box-shadow:0 3px 0 #c98b3a,0 0 0 1px #e8d6b0;transform:rotate(-1.5deg)}
+.card .cap{font-weight:800;font-size:16px;margin:8px 0 2px}
+.btn{display:block;width:100%;margin-top:12px;border:0;border-radius:14px;background:#ff8a3d;color:#fff;font:800 18px/1 inherit;padding:15px;box-shadow:0 5px 0 #c4561b;cursor:pointer}
+.btn.alt{background:#efe0c0;color:#6a4020;box-shadow:0 5px 0 #c9b28a;font-size:15px;padding:12px}
+.btn:active{transform:translateY(3px);box-shadow:0 2px 0 #c4561b}
+.btn[hidden]{display:none}
+.heroes{display:flex;gap:12px;margin-top:8px}
+.hero{flex:1;border:0;border-radius:16px;background:#ffe7bd;box-shadow:0 5px 0 #d9a85a;padding:12px 6px 10px;font:800 18px/1.2 inherit;color:#4a2a12;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px}
+.hero:active{transform:translateY(3px);box-shadow:0 2px 0 #d9a85a}
+.hero canvas{width:96px;height:96px;image-rendering:pixelated}
+.hero span{font-size:12px;font-weight:600;color:#8a6040}
+.test{display:flex;align-items:center;justify-content:center;gap:8px;margin:4px 0 6px;font-size:14px;font-weight:700;color:#8a6040}
+.test input{width:20px;height:20px;accent-color:#ff8a3d}
+.big{font-size:44px;font-weight:800;margin:8px 0}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="hud">
+  <div class="row">
+    <div class="chip money"><span class="coin"></span><span id="mMoney">0</span></div>
+    <div class="chip" id="cTime">0:00</div>
+    <div class="spacer"></div>
+    <button class="hbtn" id="sndBtn" type="button">聲音：開</button>
+    <button class="hbtn" id="menuBtn" type="button">重新開始</button>
+  </div>
+  <div class="row" id="invRow"></div>
+</div>
+<div id="toast"></div>
+<div id="hint"></div>
+
+<div class="ov" id="ovStart">
+  <div class="card">
+    <h1>喵喵咖啡廳</h1>
+    <p>採集材料、做咖啡和甜點，賣給貓客人，在聖誕節前把咖啡店開起來！</p>
+    <button class="btn" id="bStart" type="button" hidden>繼續遊戲</button>
+    <p class="small" id="pickLbl">選一隻貓當店長（開始後不能換）</p>
+    <label class="test"><input type="checkbox" id="testChk"> 測試模式：解鎖便宜 5 倍、流程加快</label>
+    <div class="heroes">
+      <button class="hero" id="hA" type="button"><canvas id="cvA" width="16" height="16"></canvas>糖糖<span>粉紅項圈</span></button>
+      <button class="hero" id="hB" type="button"><canvas id="cvB" width="16" height="16"></canvas>冰冰<span>黃綠項圈</span></button>
+    </div>
+    <p class="small">手指按住畫面任何地方拖動來移動<br>電腦可用方向鍵或 WASD</p>
+  </div>
+</div>
+<div class="ov" id="ovConfirm" hidden>
+  <div class="card">
+    <h1 style="font-size:26px">重新開始？</h1>
+    <p>目前的進度會全部清除，可以重新選貓。</p>
+    <button class="btn" id="bYes" type="button">確定重新開始</button>
+    <button class="btn alt" id="bNo" type="button">繼續玩</button>
+  </div>
+</div>
+<div class="ov" id="ovEnd" hidden>
+  <div class="card">
+    <h1>通關！</h1>
+    <p>聖誕樹裝飾好了，咖啡店盛大開幕</p>
+    <div class="big" id="endTime">0:00</div>
+    <p id="endPct"></p>
+    <img id="photo" alt="糖糖和冰冰的聖誕合照">
+    <p class="cap">糖糖 和 冰冰 祝你聖誕快樂！</p>
+    <p class="small">長按照片可以存到手機</p>
+    <button class="btn" id="bAgain" type="button">再玩一次</button>
+  </div>
+</div>
+
+<script src="sprites.js"></script>
+<script>
+{
+// ---------- world constants (positions are in tiles) ----------
+const T = 32;          // world units per tile
+const ART = 2;         // world units per art pixel (16 art pixels per tile)
+const WW = 17, WH = 25;
+const ITEMS = {
+  bean:   {n:'咖啡豆', c:'#6b3f1f'},
+  milk:   {n:'牛奶',   c:'#f4f1e8'},
+  egg:    {n:'雞蛋',   c:'#f2d39a'},
+  sugar:  {n:'糖',     c:'#f7a8c4'},
+  coffee: {n:'黑咖啡', c:'#3a2414', p:6},
+  latte:  {n:'拿鐵',   c:'#c89b6d', p:15},
+  pudding:{n:'布丁',   c:'#f2c04a', p:25},
+  cake:   {n:'蛋糕',   c:'#ff6f9f', p:45}
+};
+const RAW = ['bean','milk','egg','sugar'];
+const PRODS = ['coffee','latte','pudding','cake'];
+const MAKE_T = 0.9;   // seconds per product
+// Test mode (ticked on the start screen): everything cheaper and faster, for trying the whole game quickly.
+const TEST = {cost:0.2, speed:1.5, make:0.4, regrow:0.4, spawn:0.5, money:50};
+function cost(t){ return S && S.test ? Math.round(t.cost * TEST.cost) : t.cost; }
+function makeT(){ return S && S.test ? MAKE_T * TEST.make : MAKE_T; }
+const CAPS = [5, 10, 15];
+const FANCY = [['草莓','#ff4d6d'],['巧克力','#6b3a1f'],['抹茶','#6fbf4a'],['星星','#ffd23f'],['雪人','#e8f4ff']];
+const ZONE_DY = 1.5;  // a machine's interaction spot is this far below it
+
+const MACH = [
+  {id:'coffee', x:4.8,  y:7.3, need:{bean:1}, make:'coffee', tile:'t1'},
+  {id:'latte',  x:6.8,  y:7.3, need:{bean:1, milk:1}, make:'latte', tile:'t3'},
+  {id:'pudding',x:10.2, y:7.3, need:{egg:1, sugar:1}, make:'pudding', tile:'t6'},
+  {id:'cake',   x:12.2, y:7.3, need:{egg:1, sugar:1, milk:1}, make:'cake', tile:'t9'}
+];
+const TREE = {x:9.5, y:19.1};   // big Christmas tree in the front of the café, below the tables; pay tile at y + 0.2
+const TILES = [
+  {id:'t1',  name:'咖啡機',           cost:0,   x:4.8,  y:8.8,  req:[]},
+  {id:'t3',  name:'牧場 + 拿鐵機',    cost:30,  x:6.8,  y:8.8,  req:['t1']},
+  {id:'t4',  name:'背包升級 Lv2',     cost:45,  x:4.2,  y:18.6, req:['t3']},
+  {id:'t5',  name:'收銀貓',           cost:60,  x:6.0,  y:10.1, req:['t3']},
+  {id:'t10', name:'內用座位',         cost:80, x:10.3, y:13.9, req:['t5']},
+  {id:'t6',  name:'雞舍甘蔗 + 布丁機', cost:115, x:10.2, y:8.8,  req:['t4','t10']},
+  {id:'t12', name:'採集貓・咖啡豆',    cost:80, x:10.3, y:10.2, req:['t5']},
+  {id:'t13', name:'採集貓・牛奶',      cost:105, x:12.5, y:10.2, req:['t5']},
+  {id:'t7',  name:'搬運貓',           cost:155, x:8.6,  y:9.9,  req:['t6']},
+  {id:'t8',  name:'背包升級 Lv3',     cost:145, x:4.2,  y:18.6, req:['t6']},
+  {id:'t9',  name:'蛋糕機',           cost:195, x:12.2, y:8.8,  req:['t7']},
+  {id:'t14', name:'採集貓・雞蛋',      cost:155, x:10.3, y:11.9, req:['t6']},
+  {id:'t15', name:'採集貓・糖',        cost:155, x:12.5, y:11.9, req:['t6']},
+  {id:'t16', name:'擴建座位 +4',      cost:390, x:10.3, y:15.6, req:['t10','t9']},
+  {id:'t11', name:'聖誕樹',           cost:2000, x:TREE.x, y:TREE.y + 0.2, req:['t9']}
+];
+const AREAS = [
+  {id:'west', x:0.1,  y:6, w:3.2, h:9.4, lock:'t3', label:'牧場', need:'牧場 + 拿鐵機'},
+  {id:'east', x:13.7, y:6, w:3.2, h:9.4, lock:'t6', label:'雞舍・甘蔗田', need:'雞舍甘蔗 + 布丁機'}
+];
+const CAFE = {x:3.5, y:6.6, w:10, h:13.4};   // bigger front: tables and the tree stand in front of the counter
+const WALL = {y0:5.2, y1:6.6, door0:7.9, door1:9.1};
+const COUNTER = {x:4.6, y:11.6, w:4.4, h:0.7};   // left side of the café
+// Sales happen only while someone stands here: the player, or the cashier cat once t5 is bought.
+const REGISTER = {x:5.2, y:11.1};
+const SHELF_ZONE = {x:7.9, y:11.1};
+const SHELF_X = {coffee:6.25, latte:6.95, pudding:7.65, cake:8.35};
+const PILE = {x:4.1, y:11.1};    // just left of the register: money always lands here and the player has to collect it
+const QUEUE = [[5.2,13.1],[5.2,14.1],[5.2,15.1],[5.2,16.1]];
+const DOOR_OUT = [5.2, WH + 0.6];
+const BLOCKS = [  // solid rectangles (tiles): back wall either side of its door, and the counter
+  {x:CAFE.x, y:5.4, w:WALL.door0 - CAFE.x, h:1.0},
+  {x:WALL.door1, y:5.4, w:CAFE.x + CAFE.w - WALL.door1, h:1.0},
+  {x:COUNTER.x, y:COUNTER.y, w:COUNTER.w, h:COUNTER.h}
+];
+const LAMPS = [[3.9,21.4],[6.5,21.4],[3.9,23.8],[6.5,23.8]];
+// indoor tables in one block on the customer side: the first 4 come with t10, the next 4 with t16
+const SEATS = [[8.2,13.9],[9.6,13.9],[11.0,13.9],[12.4,13.9], [8.2,15.6],[9.6,15.6],[11.0,15.6],[12.4,15.6]];
+function seatCount(){ return has('t16') ? 8 : has('t10') ? 4 : 0; }
+// gatherer cats: each one gathers a single resource into its crate inside the café
+const CRATES = {bean:{x:10.3, y:10.2, tile:'t12'}, milk:{x:12.5, y:10.2, tile:'t13'}, egg:{x:10.3, y:11.9, tile:'t14'}, sugar:{x:12.5, y:11.9, tile:'t15'}};
+const CRATE_AREA = {x:9.5, y:9.5, w:3.95, h:3.0};   // rug under the four crates
+const CRATE_SIDE = 0.85;   // gatherers stand beside their crate, not in front of it
+const CRATE_MAX = 20;
+
+const NODE_DEF = {
+  tree:{item:'bean', cd:0.3, plant:true},
+  cow: {item:'milk', cd:0.2},
+  hen: {item:'egg',  cd:0.2},
+  cane:{item:'sugar',cd:0.3, plant:true}
+};
+function makeNodes(){
+  const n = [];
+  for (const x of [4.6, 7.0, 10.0, 12.4]) for (const y of [1.9, 4.1]) n.push({k:'tree', x, y});
+  for (const y of [7.6, 10.4, 13.2]) n.push({k:'cow', x:1.7, y});
+  for (const x of [14.6, 16.1]) for (const y of [7.2, 8.9]) n.push({k:'hen', x, y});
+  for (const x of [14.6, 16.1]) for (const y of [10.8, 12.5, 14.2]) n.push({k:'cane', x, y});
+  return n.map((o, i) => ({...o, max:3, stock:3, rg:0, ph:i * 1.7}));
+}
+
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+const $ = id => document.getElementById(id);
+const SAVE_KEY = 'catcafe_v2';   // v1 saves used the round-1 map and are not loaded
+let SP = null;                   // sprite sheet from sprites.js (browser only)
+
+const HANG_T = 0.9;
+let hangs = [];
+let S, nodes, customers, carrier, gatherers = [], floats, flies, sparks, joy, keys = {}, running = false, harvestT = 0, actT = 0, spawnT = 1, saveT = 0, payFx = 0;
+let view = {D:1, dpr:1};
+
+function fresh(){
+  return {hero:'tangtang', money:0, bought:{}, paid:{}, bag:0, inv:{bean:0, milk:0, egg:0, sugar:0}, prods:[],
+    shelf:{coffee:0, latte:0, pudding:0, cake:0}, pile:0, tips:[0,0,0,0,0,0,0,0], crates:{bean:0, milk:0, egg:0, sugar:0}, mach:{}, elapsed:0, fancy:[], fancySince:0, decorated:false, done:false,
+    px:8.5, py:10.6, face:1, back:false};
+}
+function has(id){ return !!S.bought[id]; }
+function cap(){ return CAPS[S.bag]; }
+function unlockedRaw(){ return RAW.filter(r => r === 'bean' || (r === 'milk' && has('t3')) || ((r === 'egg' || r === 'sugar') && has('t6'))); }
+
+function load(){
+  try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s && s.inv) return s; } catch(e) {}
+  return null;
+}
+function save(){ try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch(e) {} }
+
+function reset(data){
+  S = Object.assign(fresh(), data || {});
+  while (S.tips.length < 8) S.tips.push(0);
+  cine = null; Snd.song(S.done ? 'xmas' : 'cafe');
+  if ($('hud').style) $('hud').style.opacity = '';
+  S.crates = Object.assign({bean:0, milk:0, egg:0, sugar:0}, S.crates);
+  hangs = [];
+  nodes = makeNodes(); customers = []; floats = []; flies = []; sparks = []; carrier = null;
+  makeGatherers();
+  if (has('t7')) carrier = {x:8.5, y:10.6, carry:[], tx:8.5, ty:10.6};
+  buildHud(); lastHud = '';
+}
+
+// ---------- sound (8-bit SFX + an original Christmas waltz) ----------
+const Snd = (() => {
+  let ac = null, master = null, timer = null, nextT = 0, bar = 0, lastTick = 0;
+  let on = (() => { try { return localStorage.getItem('catcafe_sound') !== '0'; } catch(e) { return true; } })();
+  const N = m => 440 * Math.pow(2, (m - 69) / 12);
+  function tone(f, t0, dur, type, vol, f2){
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, t0);
+    if (f2) o.frequency.exponentialRampToValueAtTime(f2, t0 + dur);
+    g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(vol, t0 + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g); g.connect(master); o.start(t0); o.stop(t0 + dur + 0.03);
+  }
+  const SFX = {
+    pick:   t => tone(880, t, 0.06, 'square', 0.04, 1320),
+    drop:   t => tone(660, t, 0.07, 'triangle', 0.09, 440),
+    coin:   t => { tone(988, t, 0.06, 'square', 0.045); tone(1319, t + 0.06, 0.18, 'square', 0.045); },
+    tick:   t => tone(1250, t, 0.03, 'square', 0.02),
+    sale:   t => { tone(1568, t, 0.12, 'sine', 0.09); tone(2093, t + 0.05, 0.2, 'sine', 0.07); },
+    unlock: t => [523, 659, 784, 1047].forEach((f, i) => tone(f, t + i * 0.08, 0.2, 'square', 0.05)),
+    fancy:  t => [784, 988, 1175, 1568, 1976].forEach((f, i) => tone(f, t + i * 0.06, 0.22, 'triangle', 0.08)),
+    win:    t => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, t + i * 0.14, 0.32, 'square', 0.06)),
+    meow:   t => { tone(620, t, 0.12, 'sine', 0.09, 980); tone(980, t + 0.12, 0.22, 'sine', 0.08, 560); },
+    pop:    t => tone(260, t, 0.1, 'sine', 0.16, 900),
+    count:  t => tone(1047, t, 0.12, 'square', 0.05),
+    shutter:t => { tone(2400, t, 0.025, 'square', 0.09); tone(900, t + 0.06, 0.05, 'square', 0.08, 500); }
+  };
+  // 3/4 waltz, 16 bars, each bar is six eighth-notes: [midi note, length in eighths]
+  const MEL = [
+    [[67,2],[72,2],[76,2]], [[79,3],[76,1],[74,2]], [[72,2],[76,2],[79,2]], [[81,4],[79,2]],
+    [[77,2],[81,2],[84,2]], [[83,3],[81,1],[79,2]], [[76,2],[74,2],[72,2]], [[74,6]],
+    [[67,2],[72,2],[76,2]], [[79,3],[81,1],[79,2]], [[84,2],[83,2],[81,2]], [[79,4],[76,2]],
+    [[77,2],[76,2],[74,2]], [[79,2],[77,2],[74,2]], [[76,2],[74,2],[71,2]], [[72,6]]
+  ];
+  const BASS = [48,48,48,41, 41,43,48,43, 48,48,41,48, 43,43,43,48];
+  const E8 = 0.19;
+  // Christmas track for the ending: Jingle Bells chorus (traditional, public domain), 4/4, 16 bars of 8 eighths
+  const XMEL = [
+    [[76,2],[76,2],[76,4]], [[76,2],[76,2],[76,4]], [[76,2],[79,2],[72,3],[74,1]], [[76,8]],
+    [[77,2],[77,2],[77,3],[77,1]], [[77,2],[76,2],[76,2],[76,1],[76,1]], [[76,2],[74,2],[74,2],[76,2]], [[74,4],[79,4]],
+    [[76,2],[76,2],[76,4]], [[76,2],[76,2],[76,4]], [[76,2],[79,2],[72,3],[74,1]], [[76,8]],
+    [[77,2],[77,2],[77,3],[77,1]], [[77,2],[76,2],[76,2],[76,1],[76,1]], [[79,2],[79,2],[77,2],[74,2]], [[72,8]]
+  ];
+  const XBASS = [48,48,48,48, 41,48,43,43, 48,48,48,48, 41,48,43,48];
+  const X8 = 0.16;
+  let track = 'cafe', noise = null;
+  function bell(t, vol){
+    // sleigh bell: a very short burst of high-passed noise
+    if (!noise){ noise = ac.createBuffer(1, ac.sampleRate * 0.1, ac.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+    const src = ac.createBufferSource(), hp = ac.createBiquadFilter(), g = ac.createGain();
+    src.buffer = noise; hp.type = 'highpass'; hp.frequency.value = 7000;
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.07);
+    src.connect(hp); hp.connect(g); g.connect(master); src.start(t); src.stop(t + 0.09);
+  }
+  function schedXmas(){
+    while (nextT < ac.currentTime + 0.35){
+      const i = bar % 16; let t = nextT;
+      for (const [m, len] of XMEL[i]){ tone(N(m), t, len * X8 * 0.9, 'triangle', 0.07); tone(N(m + 12), t, Math.min(0.25, len * X8), 'sine', 0.025); t += len * X8; }
+      const r = XBASS[i];
+      for (let b = 0; b < 4; b++){
+        tone(N(b % 2 ? r + 7 : r), nextT + b * 2 * X8, 1.6 * X8, 'triangle', b % 2 ? 0.04 : 0.07);
+        bell(nextT + b * 2 * X8, 0.05); bell(nextT + (b * 2 + 1) * X8, 0.025);
+      }
+      nextT += 8 * X8; bar++;
+    }
+  }
+  function sched(){
+    if (track === 'xmas') return schedXmas();
+    while (nextT < ac.currentTime + 0.35){
+      const i = bar % 16; let t = nextT;
+      for (const [m, len] of MEL[i]){ tone(N(m), t, len * E8 * 0.92, 'square', 0.018); t += len * E8; }
+      const r = BASS[i];
+      tone(N(r), nextT, 2 * E8, 'triangle', 0.07);
+      tone(N(r + 19), nextT + 2 * E8, 0.12, 'triangle', 0.025);
+      tone(N(r + 19), nextT + 4 * E8, 0.12, 'triangle', 0.025);
+      nextT += 6 * E8; bar++;
+    }
+  }
+  function init(){
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    if (!ac){
+      ac = new AC(); master = ac.createGain(); master.gain.value = on ? 1 : 0; master.connect(ac.destination);
+      nextT = ac.currentTime + 0.15; timer = setInterval(sched, 120);
+    }
+    if (ac.state === 'suspended') ac.resume();
+  }
+  function sfx(name){
+    if (!ac || !on) return;
+    const now = ac.currentTime;
+    if (name === 'pick' || name === 'tick'){ if (now - lastTick < 0.07) return; lastTick = now; }
+    SFX[name](now);
+  }
+  function toggle(){ on = !on; if (master) master.gain.value = on ? 1 : 0; try { localStorage.setItem('catcafe_sound', on ? '1' : '0'); } catch(e) {} return on; }
+  function pause(p){ if (ac) p ? ac.suspend() : ac.resume(); }
+  function song(name){ if (track === name) return; track = name; bar = 0; if (ac) nextT = ac.currentTime + 0.08; }
+  return {init, sfx, toggle, pause, song, get on(){ return on; }};
+})();
+
+// ---------- HUD ----------
+const iconURL = {};
+function icon(k){ if (!SP) return ''; return iconURL[k] || (iconURL[k] = SP.items[k].toDataURL()); }
+function chipIcon(k){ return SP ? `<img class="ic" src="${icon(k)}" alt="">` : `<span class="sw" style="background:${ITEMS[k].c}"></span>`; }
+function buildHud(){
+  const raws = unlockedRaw();
+  let h = raws.map(r => `<div class="chip" id="c_${r}">${chipIcon(r)}<span id="v_${r}"></span></div>`).join('');
+  // every product has its own carry limit too, so each gets its own chip
+  h += availableProducts().map(p => `<div class="chip" id="c_${p}">${chipIcon(p)}<span id="v_${p}"></span></div>`).join('');
+  h += `<div class="chip" id="c_fancy" ${has('t11') ? '' : 'hidden'}><span class="sw" style="background:#ffd23f"></span>華麗蛋糕 <span id="v_fancy"></span></div>`;
+  $('invRow').innerHTML = h;
+}
+let lastHud = '';
+function updateHud(){
+  const c = cap();
+  const raws = unlockedRaw();
+  const key = [Math.floor(S.money), ...raws.map(r => S.inv[r]), S.prods.join(), availableProducts().length, c, S.fancy.length, Math.floor(S.elapsed), has('t11')].join('|');
+  if (key === lastHud) return;
+  lastHud = key;
+  $('mMoney').textContent = Math.floor(S.money);
+  for (const r of raws){
+    const el = $('v_' + r); if (!el) { buildHud(); return updateHud(); }
+    el.textContent = `${S.inv[r]}/${c}`;
+    $('c_' + r).classList.toggle('full', S.inv[r] >= c);
+  }
+  for (const p of availableProducts()){
+    const el = $('v_' + p); if (!el) { buildHud(); return updateHud(); }
+    const n = carried(p);
+    el.textContent = `${n}/${c}`;
+    $('c_' + p).classList.toggle('full', n >= c);
+  }
+  $('v_fancy').textContent = `${S.fancy.length}/5`;
+  $('c_fancy').hidden = !has('t11');
+  $('cTime').textContent = (S.test ? '測試 ' : '') + fmt(S.elapsed);
+}
+function fmt(t){ t = Math.floor(t); return `${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}`; }
+let toastT = 0;
+function toast(msg){ const el = $('toast'); el.textContent = msg; el.classList.add('on'); toastT = 2.4; }
+function float(x, y, text, color){ floats.push({x, y, text, color: color || '#fff', t:1.2}); }
+// fly: an item or coin arcing from (x0,y0) to (x1,y1) in tiles; follow = 'p' homes on the player
+function fly(kind, x0, y0, x1, y1, follow, delay){ flies.push({kind, x0, y0, x1, y1, follow, t:-(delay || 0), dur:0.38}); }
+function burst(x, y, n, cols){ for (let i = 0; i < n; i++){ const a = Math.random() * 6.28, v = 1.5 + Math.random() * 3; sparks.push({x, y, vx:Math.cos(a) * v, vy:Math.sin(a) * v - 3, t:0.7 + Math.random() * 0.5, c:cols[i % cols.length]}); } }
+
+// ---------- input ----------
+cv.addEventListener('pointerdown', e => { Snd.init(); if (cine && cine.t > 0.8 && !cine.ended){ skipCine(); return; } joy = {id:e.pointerId, x0:e.clientX, y0:e.clientY, x:e.clientX, y:e.clientY}; try { cv.setPointerCapture(e.pointerId); } catch(_) {} });
+cv.addEventListener('pointermove', e => { if (joy && e.pointerId === joy.id){ joy.x = e.clientX; joy.y = e.clientY; } });
+const endJoy = e => { if (joy && e.pointerId === joy.id) joy = null; };
+cv.addEventListener('pointerup', endJoy); cv.addEventListener('pointercancel', endJoy);
+addEventListener('keydown', e => { keys[e.key.toLowerCase()] = true; if (e.key.startsWith('Arrow')) e.preventDefault(); });
+addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+function inputDir(){
+  let dx = 0, dy = 0, m = 0;
+  if (joy){
+    const vx = joy.x - joy.x0, vy = joy.y - joy.y0, l = Math.hypot(vx, vy);
+    if (l > 6){ dx = vx / l; dy = vy / l; m = Math.min(1, l / 40); }
+  }
+  const kx = (keys['arrowright'] || keys['d'] ? 1 : 0) - (keys['arrowleft'] || keys['a'] ? 1 : 0);
+  const ky = (keys['arrowdown'] || keys['s'] ? 1 : 0) - (keys['arrowup'] || keys['w'] ? 1 : 0);
+  if (kx || ky){ const l = Math.hypot(kx, ky); dx = kx / l; dy = ky / l; m = 1; }
+  return [dx * m, dy * m];
+}
+
+// ---------- helpers ----------
+const near = (ax, ay, bx, by, r) => (ax - bx) ** 2 + (ay - by) ** 2 <= r * r;
+function tileVisible(t){ return !has(t.id) && t.req.every(has) && !(t.id === 't8' && !has('t4')); }
+// one gatherer per bought gatherer tile
+function makeGatherers(){ gatherers = RAW.filter(r => has(CRATES[r].tile)).map(r => ({item:r, x:CRATES[r].x + CRATE_SIDE, y:CRATES[r].y + 0.1, n:0, node:null, mode:'pick', t:0, walkT:0, face:1})); }
+function areaLocked(a){ return !has(a.lock); }
+function areaOf(x, y){ return AREAS.find(a => x > a.x && x < a.x + a.w && y > a.y && y < a.y + a.h); }
+function machState(id){ return S.mach[id] || (S.mach[id] = {in:{}, out:0, t:0}); }
+function carried(p){ let n = 0; for (const q of S.prods) if (q === p) n++; return n; }
+function atRegister(){ return near(S.px, S.py, REGISTER.x, REGISTER.y, 0.9); }
+const PR = 0.28; // player collision radius (tiles)
+function solidAt(x, y){
+  for (const b of BLOCKS) if (x > b.x - PR && x < b.x + b.w + PR && y > b.y - PR && y < b.y + b.h + PR) return true;
+  for (const a of AREAS) if (areaLocked(a) && x > a.x - PR && x < a.x + a.w + PR && y > a.y - PR && y < a.y + a.h + PR) return true;
+  return false;
+}
+
+function buy(t){
+  S.bought[t.id] = true;
+  if (t.id === 't4') S.bag = 1;
+  if (t.id === 't8') S.bag = 2;
+  if (t.id === 't7') carrier = {x:t.x, y:t.y, carry:[], tx:t.x, ty:t.y};
+  if (Object.values(CRATES).some(c => c.tile === t.id)) makeGatherers();
+  for (const m of MACH) if (m.tile === t.id) machState(m.id);
+  buildHud(); lastHud = '';
+  toast(t.id === 't11' ? '聖誕樹搬進來了！做蛋糕時會出現華麗蛋糕，自動掛上樹' : t.id === 't16' ? '座位增加到 8 桌' : CRATES[RAW.find(r => CRATES[r].tile === t.id)] ? `${t.name}：採到的會放進店裡的箱子`  : t.id === 't10' ? '客人會坐下來吃，記得去桌上收小費' : `解鎖：${t.name}`);
+  float(t.x, t.y - 0.6, '解鎖！', '#ffd23f');
+  burst(t.x, t.y, 26, ['#ffd23f', '#ff6f9f', '#7fd4ff', '#ffffff', '#8fe37a']);
+  Snd.sfx('unlock');
+  save();
+}
+
+function pickFancy(){
+  const left = FANCY.map((f, i) => i).filter(i => !S.fancy.includes(i));
+  return left[Math.floor(Math.random() * left.length)];
+}
+
+// ---------- update ----------
+function update(dt){
+  updateFx(dt);
+  if (S.done) return;
+  S.elapsed += dt;
+
+  // player movement: each axis separately so the cat slides along walls and the counter
+  const [dx, dy] = cine ? [0, 0] : inputDir();
+  const sp = S.test ? 4.6 * TEST.speed : 4.6;
+  let nx = Math.max(0.4, Math.min(WW - 0.4, S.px + dx * sp * dt));
+  let ny = Math.max(0.5, Math.min(WH - 0.4, S.py + dy * sp * dt));
+  if (!solidAt(nx, S.py)) S.px = nx;
+  if (!solidAt(S.px, ny)) S.py = ny;
+  S.moving = Math.hypot(dx, dy) > 0.05;
+  if (Math.abs(dx) > 0.1) S.face = dx > 0 ? 1 : -1;
+  if (Math.abs(dy) > 0.15) S.back = dy < 0;
+  // standing still at the register: turn to face the customers
+  if (!S.moving && atRegister()) S.back = false;
+
+  // resource nodes regrow + harvest
+  harvestT -= dt; actT -= dt;
+  const c = cap();
+  for (const n of nodes){
+    if (n.stock < n.max){ n.rg += dt; if (n.rg >= (S.test ? 2.5 * TEST.regrow : 2.5)){ n.rg = 0; n.stock++; } }
+    const def = NODE_DEF[n.k];
+    const inArea = areaOf(n.x, n.y);
+    if (inArea && areaLocked(inArea)) continue;
+    if (harvestT <= 0 && n.stock > 0 && S.inv[def.item] < c && near(S.px, S.py, n.x, n.y, 1.15)){
+      n.stock--; S.inv[def.item]++; harvestT = def.cd; n.hit = 0.15;
+      fly(def.item, n.x, n.y - 0.6, 0, 0, 'p'); Snd.sfx('pick');
+    }
+    if (n.hit) n.hit = Math.max(0, n.hit - dt);
+  }
+
+  // machines
+  for (const m of MACH){
+    if (!has(m.tile)) continue;
+    const st = machState(m.id);
+    const ready = Object.keys(m.need).every(k => (st.in[k] || 0) >= m.need[k]);
+    if (ready && st.out < 10){
+      st.t += dt;
+      if (st.t >= makeT()){
+        st.t = 0;
+        for (const k in m.need) st.in[k] -= m.need[k];
+        if (m.id === 'cake' && has('t11') && S.fancy.length < 5){  // fancy cakes only after the tree is bought
+          S.fancySince++;
+          if (Math.random() < (S.test ? 0.6 : 0.25) || S.fancySince >= (S.test ? 2 : 5)){
+            const i = pickFancy(); S.fancy.push(i); S.fancySince = 0;
+            hangs.push({i:S.fancy.length - 1, x0:m.x, y0:m.y - 0.6, t:0});
+            toast(`華麗蛋糕掛上聖誕樹！${FANCY[i][0]}（${S.fancy.length}/5）`);
+            if (S.fancy.length >= 5){ S.decorated = true; S.decoT = 0; }
+            float(m.x, m.y - 1, '華麗蛋糕！', '#ffd23f');
+            burst(m.x, m.y - 0.5, 30, ['#ffd23f', '#ff6f9f', '#ffffff']);
+            Snd.sfx('fancy');
+            continue;
+          }
+        }
+        st.out++;
+      }
+    } else st.t = 0;
+    // player interaction at the machine spot
+    if (near(S.px, S.py, m.x, m.y + ZONE_DY, 0.95) && actT <= 0){
+      let did = false;
+      for (const k in m.need){
+        if (S.inv[k] > 0 && (st.in[k] || 0) < 10){ S.inv[k]--; st.in[k] = (st.in[k] || 0) + 1; did = true; fly(k, S.px, S.py - 1, m.x, m.y - 0.3); Snd.sfx('drop'); break; }
+      }
+      if (!did && st.out > 0 && carried(m.make) < c){ st.out--; S.prods.push(m.make); did = true; fly(m.make, m.x + 0.7, m.y, 0, 0, 'p'); Snd.sfx('pick'); }
+      if (did) actT = 0.09;
+    }
+  }
+
+  // take raw materials out of the gatherers' crates
+  for (const r of RAW){
+    const cr = CRATES[r];
+    if (has(cr.tile) && S.crates[r] > 0 && S.inv[r] < c && harvestT <= 0 && near(S.px, S.py, cr.x, cr.y, 0.7)){
+      S.crates[r]--; S.inv[r]++; harvestT = 0.06; fly(r, cr.x, cr.y - 0.3, 0, 0, 'p'); Snd.sfx('pick');
+    }
+  }
+  // drop products on the shelf (no shelf limit)
+  if (S.prods.length && near(S.px, S.py, SHELF_ZONE.x, SHELF_ZONE.y, 0.9) && actT <= 0){
+    const p = S.prods.pop(); S.shelf[p]++; actT = 0.1; fly(p, S.px, S.py - 1, SHELF_X[p], COUNTER.y); Snd.sfx('drop');
+  }
+  // collect tips left on the terrace tables
+  SEATS.slice(0, seatCount()).forEach(([x, y], i) => {
+    if (S.tips[i] > 0 && near(S.px, S.py, x, y + 0.3, 1.0)){
+      float(x, y - 0.8, `小費 +${S.tips[i]}`, '#ffd23f');
+      for (let k = 0; k < Math.min(6, Math.ceil(S.tips[i] / 5)); k++) fly('coin', x + (Math.random() - 0.5) * 0.5, y - 0.1, 0, 0, 'p', k * 0.04);
+      S.money += S.tips[i]; S.tips[i] = 0; Snd.sfx('coin');
+    }
+  });
+  // collect the money pile
+  if (S.pile > 0 && near(S.px, S.py, PILE.x, PILE.y, 0.9)){
+    float(PILE.x, PILE.y - 0.8, `+${S.pile}`, '#ffd23f');
+    const n = Math.min(10, Math.ceil(S.pile / 6));
+    for (let i = 0; i < n; i++) fly('coin', PILE.x + (Math.random() - 0.5) * 0.6, PILE.y, 0, 0, 'p', i * 0.03);
+    S.money += S.pile; S.pile = 0; Snd.sfx('coin');
+  }
+
+  // pay tiles
+  payFx -= dt;
+  for (const t of TILES){
+    if (cine || !tileVisible(t)) continue;
+    if (!near(S.px, S.py, t.x, t.y, 0.75)) continue;
+    const paid = S.paid[t.id] || 0;
+    if (cost(t) === 0 || paid >= cost(t)){ buy(t); continue; }
+    const rate = Math.max(cost(t) * 0.8, 25) * dt;
+    const amt = Math.min(S.money, rate, cost(t) - paid);
+    if (amt > 0){
+      S.money -= amt; S.paid[t.id] = paid + amt;
+      if (payFx <= 0){ payFx = 0.08; fly('coin', S.px, S.py - 1, t.x, t.y); Snd.sfx('tick'); }
+      if (S.paid[t.id] >= cost(t) - 1e-6) buy(t);
+    }
+  }
+
+  // all five fancy cakes on the tree: short celebration, then the ending
+  if (S.decorated && !S.done){
+    S.decoT = (S.decoT || 0) + dt;
+    if (!cine) startCine();
+  }
+
+  updateCustomers(dt);
+  updateCarrier(dt);
+  updateGatherers(dt);
+  if (cine) updateCine(dt);
+
+  if (toastT > 0){ toastT -= dt; if (toastT <= 0) $('toast').classList.remove('on'); }
+  saveT += dt; if (saveT > 2){ saveT = 0; save(); }
+}
+
+function updateFx(dt){
+  for (const f of floats){ f.t -= dt; f.y -= dt * 0.8; }
+  floats = floats.filter(f => f.t > 0);
+  for (const f of flies) f.t += dt;
+  for (const h of hangs) h.t += dt;
+  hangs = hangs.filter(h => h.t < HANG_T);
+  flies = flies.filter(f => f.t < f.dur);
+  for (const p of sparks){ p.t -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 9 * dt; }
+  sparks = sparks.filter(p => p.t > 0);
+}
+
+const EAT_T = 4, TIP_RATE = 0.5, SIT_CHANCE = 0.6;
+function seatSpot(i){ const [x, y] = SEATS[i]; return [x, y - 0.3]; }   // behind the table, facing south
+function freeSeat(){
+  const used = new Set(customers.filter(c => c.state === 'toSeat' || c.state === 'eat').map(c => c.seat));
+  const free = SEATS.slice(0, seatCount()).map((s, i) => i).filter(i => !used.has(i));
+  return free.length ? free[Math.floor(Math.random() * free.length)] : -1;
+}
+function availableProducts(){ return MACH.filter(m => has(m.tile)).map(m => m.make); }
+function updateCustomers(dt){
+  const prods = availableProducts();
+  const queued = customers.filter(c => c.state === 'walk' || c.state === 'wait');
+  spawnT -= dt;
+  if (prods.length && queued.length < 4 && spawnT <= 0){
+    spawnT = (has('t10') ? 1.4 : 2.4) * (S.test ? TEST.spawn : 1);
+    const w = prods.map((p, i) => 1 + i * 0.8);
+    let r = Math.random() * w.reduce((a, b) => a + b), want = prods[0];
+    for (let i = 0; i < prods.length; i++){ r -= w[i]; if (r <= 0){ want = prods[i]; break; } }
+    customers.push({x:DOOR_OUT[0], y:DOOR_OUT[1] - 1, want, state:'walk', pal:Math.floor(Math.random() * 8), t:0});
+  }
+  let qi = 0;
+  for (const cu of customers){
+    if (cu.state === 'leave'){
+      // head for the front door, then out
+      const dx = DOOR_OUT[0] - cu.x; if (Math.abs(dx) > 0.05 && cu.y < CAFE.y + CAFE.h) cu.x += Math.sign(dx) * Math.min(Math.abs(dx), 2.5 * dt);
+      cu.y += 3 * dt; cu.walkT = (cu.walkT || 0) + dt; continue;
+    }
+    if (cu.state === 'toSeat'){
+      const [sx, sy] = seatSpot(cu.seat), d = Math.hypot(sx - cu.x, sy - cu.y);
+      if (d > 0.05){ const st = Math.min(d, 3 * dt); cu.x += (sx - cu.x) / d * st; cu.y += (sy - cu.y) / d * st; cu.walkT = (cu.walkT || 0) + dt; }
+      else { cu.state = 'eat'; cu.eatT = EAT_T; }
+      continue;
+    }
+    if (cu.state === 'eat'){
+      cu.eatT -= dt;
+      if (cu.eatT <= 0){
+        // leaves a tip on the table; the player has to walk over and pick it up
+        const tip = Math.ceil(ITEMS[cu.want].p * TIP_RATE), [tx, ty] = SEATS[cu.seat];
+        S.tips[cu.seat] += tip;
+        fly('coin', cu.x, cu.y - 0.6, tx, ty - 0.1);
+        cu.state = 'leave'; cu.happy = true; cu.walkT = 0;
+      }
+      continue;
+    }
+    const [tx, ty] = QUEUE[qi]; const isFront = qi === 0; qi++;
+    const d = Math.hypot(tx - cu.x, ty - cu.y);
+    if (d > 0.05){ const s = Math.min(d, 3 * dt); cu.x += (tx - cu.x) / d * s; cu.y += (ty - cu.y) / d * s; cu.state = 'walk'; cu.walkT = (cu.walkT || 0) + dt; }
+    else cu.state = 'wait';
+    if (isFront && cu.state === 'wait'){
+      if (S.shelf[cu.want] > 0){
+        // no one at the register = no sale; the customer just waits
+        if (has('t5') || atRegister()) cu.t += dt; else cu.t = 0;
+        if (cu.t > 0.45){
+          S.shelf[cu.want]--;
+          const price = ITEMS[cu.want].p;
+          // money always lands on the floor pile; the player must walk over to collect it
+          S.pile += price;
+          const n = Math.min(6, Math.ceil(price / 8));
+          for (let i = 0; i < n; i++) fly('coin', cu.x, cu.y - 0.6, PILE.x + (Math.random() - 0.5) * 0.5, PILE.y, null, i * 0.05);
+          fly(cu.want, SHELF_X[cu.want], COUNTER.y, cu.x, cu.y - 0.8);
+          Snd.sfx('sale');
+          // with the terrace bought, some customers sit down to eat instead of leaving
+          const seat = has('t10') && Math.random() < SIT_CHANCE ? freeSeat() : -1;
+          if (seat >= 0){ cu.state = 'toSeat'; cu.seat = seat; }
+          else { cu.state = 'leave'; cu.happy = true; }
+        }
+      } else {
+        // Waited too long for something that is not there: switch to what IS on
+        // the shelf. Without this a full shelf of one product plus a queue that
+        // wants another can lock the game (found by the round-1 bot run).
+        cu.t = 0; cu.wait = (cu.wait || 0) + dt;
+        const alt = availableProducts().filter(p => S.shelf[p] > 0).pop();
+        if (cu.wait > 6 && alt){ cu.want = alt; cu.wait = 0; float(cu.x + 0.6, cu.y - 1.4, '改點', '#fff'); }
+      }
+    }
+  }
+  customers = customers.filter(c => c.y < WH + 1);
+}
+
+function updateCarrier(dt){
+  if (!carrier) return;
+  const cr = carrier;
+  if (!cr.carry.length){
+    const m = MACH.filter(m => has(m.tile)).map(m => [m, machState(m.id)])
+      .filter(([m, st]) => st.out > 0)
+      .sort((a, b) => (S.shelf[a[0].make] - S.shelf[b[0].make]) || (b[1].out - a[1].out))[0];
+    if (m){ cr.tx = m[0].x; cr.ty = m[0].y + ZONE_DY + 0.1;
+      if (near(cr.x, cr.y, cr.tx, cr.ty, 0.3)){ const k = Math.min(5, m[1].out); m[1].out -= k; for (let i = 0; i < k; i++) cr.carry.push(m[0].make); }
+    } else { cr.tx = 8.8; cr.ty = 10.6; }
+  } else {
+    cr.tx = SHELF_ZONE.x + 0.5; cr.ty = SHELF_ZONE.y;
+    if (near(cr.x, cr.y, cr.tx, cr.ty, 0.3)){
+      cr.dropT = (cr.dropT || 0) - dt;
+      const it = cr.carry[cr.carry.length - 1];
+      if (cr.dropT <= 0){ S.shelf[it]++; cr.carry.pop(); cr.dropT = 0.15; }
+    }
+  }
+  const d = Math.hypot(cr.tx - cr.x, cr.ty - cr.y);
+  cr.moving = d > 0.05;
+  if (d > 0.05){ const s = Math.min(d, 3.2 * dt); cr.x += (cr.tx - cr.x) / d * s; cr.y += (cr.ty - cr.y) / d * s; if (Math.abs(cr.tx - cr.x) > 0.05) cr.face = cr.tx > cr.x ? 1 : -1; cr.back = cr.ty < cr.y - 0.05; cr.walkT = (cr.walkT || 0) + dt; }
+}
+
+// ---------- gatherer cats: fetch whatever raw material the machines are lowest on ----------
+const KIND_OF = {bean:'tree', milk:'cow', egg:'hen', sugar:'cane'};
+const GATHER_MAX = 5;
+function npcMove(o, tx, ty, speed, dt){
+  // the back wall has one door at x 8.5: line up with it before crossing
+  let wx = tx, wy = ty;
+  const n1 = o.y < 5.9, n2 = ty < 5.9;
+  if (n1 !== n2){ wx = 8.5; wy = Math.abs(o.x - 8.5) > 0.15 ? (n1 ? 4.8 : 7.0) : (n1 ? 7.0 : 4.8); }
+  const d = Math.hypot(wx - o.x, wy - o.y);
+  o.moving = d > 0.05;
+  if (!o.moving) return;
+  const st = Math.min(d, speed * dt);
+  o.x += (wx - o.x) / d * st; o.y += (wy - o.y) / d * st;
+  if (Math.abs(wx - o.x) > 0.05) o.face = wx > o.x ? 1 : -1;
+  o.back = wy < o.y - 0.05; o.walkT += dt;
+}
+function updateGatherers(dt){
+  gatherers.forEach((g, gi) => {
+    g.t -= dt;
+    const crate = CRATES[g.item];
+    if (g.mode === 'pick'){
+      // its farm is still locked, or the crate is already full: wait by the crate
+      if (!unlockedRaw().includes(g.item) || S.crates[g.item] + g.n >= CRATE_MAX){
+        if (g.n > 0) g.mode = 'drop'; else npcMove(g, crate.x + CRATE_SIDE, crate.y + 0.1, 2.8, dt);
+        return;
+      }
+      if (!g.node || g.node.stock <= 0){
+        g.node = nodes.filter(n => n.k === KIND_OF[g.item] && n.stock > 0 && !(areaOf(n.x, n.y) && areaLocked(areaOf(n.x, n.y))))
+          .sort((a, b) => Math.hypot(a.x - g.x, a.y - g.y) - Math.hypot(b.x - g.x, b.y - g.y))[0] || null;
+      }
+      if (g.node){
+        const tx = g.node.x + (gi % 2 ? 0.3 : -0.3), ty = g.node.y + 0.6;
+        npcMove(g, tx, ty, 2.8, dt);
+        if (near(g.x, g.y, tx, ty, 0.2) && g.t <= 0 && g.node.stock > 0){ g.node.stock--; g.node.hit = 0.15; g.n++; g.t = 0.35; }
+      } else if (g.n > 0) g.mode = 'drop';
+      if (g.n >= GATHER_MAX){ g.mode = 'drop'; g.node = null; }
+    } else {
+      const tx = crate.x + CRATE_SIDE, ty = crate.y + 0.1;
+      npcMove(g, tx, ty, 2.8, dt);
+      if (near(g.x, g.y, tx, ty, 0.2) && g.t <= 0){
+        if (S.crates[g.item] < CRATE_MAX){ S.crates[g.item]++; g.n--; g.t = 0.12; fly(g.item, g.x, g.y - 1, crate.x, crate.y - 0.2); }
+        if (g.n <= 0){ g.n = 0; g.mode = 'pick'; g.node = null; }
+      }
+    }
+  });
+}
+
+// ---------- ending cutscene: the other cat walks in, Santa hats, 3-2-1, photo ----------
+// Spots in front of the tree: the partner comes in through the front door and takes the left one.
+const SPOT_PARTNER = [TREE.x - 1.9, TREE.y + 0.35], SPOT_HERO = [TREE.x + 1.9, TREE.y + 0.35];
+let cine = null;
+function partnerKey(){ return S.hero === 'bingbing' ? 'tangtang' : 'bingbing'; }
+function heroRoute(){
+  // waypoints round the back wall and the counter, then to the spot right of the tree
+  const pts = []; let x = S.px, y = S.py;
+  if (y < WALL.y1 + 0.3){ pts.push([8.5, Math.min(y, 4.8)], [8.5, 7.2]); x = 8.5; y = 7.2; }
+  if (x < CAFE.x + 0.5 || x > CAFE.x + CAFE.w - 0.5){ x = Math.max(CAFE.x + 0.7, Math.min(CAFE.x + CAFE.w - 0.7, x)); y = Math.max(7.2, Math.min(CAFE.y + CAFE.h - 0.6, y)); pts.push([x, y]); }
+  if (y < COUNTER.y + COUNTER.h + 0.3 && x < COUNTER.x + COUNTER.w + 0.4){ x = COUNTER.x + COUNTER.w + 0.6; pts.push([x, y]); }
+  pts.push([SPOT_HERO[0], SPOT_HERO[1] - 1.6], SPOT_HERO.slice());
+  return pts;
+}
+function startCine(){
+  const outside = CAFE.y + CAFE.h + 0.9;
+  cine = {t:0, phase:'lights', pt:0, hatT:-1, count:0, flash:0, ended:false, camX:S.px, camY:S.py,
+    hero:{x:S.px, y:S.py, face:S.face, back:S.back, moving:false, walkT:0, path:null},
+    partner:{x:DOOR_OUT[0], y:outside, face:1, back:true, moving:false, walkT:0, path:[[DOOR_OUT[0], SPOT_PARTNER[1]], SPOT_PARTNER.slice()]}};
+  Snd.song('xmas');
+  $('hud').style.opacity = '0';   // clean frame for the photo scene
+}
+function walkPath(o, sp, dt){
+  if (!o.path || !o.path.length){ o.moving = false; return true; }
+  const [tx, ty] = o.path[0], d = Math.hypot(tx - o.x, ty - o.y);
+  if (d < 0.04){ o.path.shift(); return walkPath(o, sp, dt); }
+  const st = Math.min(d, sp * dt);
+  o.x += (tx - o.x) / d * st; o.y += (ty - o.y) / d * st;
+  if (Math.abs(tx - o.x) > 0.04) o.face = tx > o.x ? 1 : -1;
+  o.back = ty < o.y - 0.04; o.moving = true; o.walkT += dt;
+  return false;
+}
+function updateCine(dt){
+  const c = cine; c.t += dt; c.pt += dt;
+  // camera eases over to the tree
+  const k = Math.min(1, dt * 2.2);
+  c.camX += (TREE.x - c.camX) * k; c.camY += (TREE.y - 1.6 - c.camY) * k;
+  const h = c.hero, p = c.partner;
+  if (c.phase === 'lights'){
+    if (c.pt > 1.4){ c.phase = 'walk'; c.pt = 0; h.path = heroRoute(); }
+  } else if (c.phase === 'walk'){
+    const hd = walkPath(h, 5.5, dt);
+    let pd = true;
+    if (c.pt > 0.4){
+      if (!p.entered){ p.entered = true; float(p.x, p.y - 1.4, '♥', '#ff6f9f'); Snd.sfx('meow'); }
+      pd = walkPath(p, 3.2, dt);
+    } else pd = false;
+    if ((hd && pd) || c.pt > 6){
+      for (const o of [h, p]){ if (o.path && o.path.length){ const e = o.path[o.path.length - 1]; o.x = e[0]; o.y = e[1]; } o.path = []; o.moving = false; o.back = false; }
+      h.face = -1; p.face = 1;
+      c.phase = 'hats'; c.pt = 0; c.hatT = 0;
+    }
+  } else if (c.phase === 'hats'){
+    c.hatT += dt;
+    if (c.hatT >= 0.6 && !c.popped){
+      c.popped = true; Snd.sfx('pop');
+      burst(h.x, h.y - 1.2, 10, ['#e03b3b', '#ffffff']); burst(p.x, p.y - 1.2, 10, ['#e03b3b', '#ffffff']);
+      customers.forEach((cu, i) => float(cu.x, cu.y - 1.3, i % 2 ? '♪' : '♥', i % 2 ? '#ffffff' : '#ff6f9f'));
+    }
+    if (c.pt > 1.3){ c.phase = 'count'; c.pt = 0; c.count = 0; }
+  } else if (c.phase === 'count'){
+    const n = 3 - Math.floor(c.pt / 0.65);
+    if (n !== c.count && n > 0){ c.count = n; Snd.sfx('count'); }
+    if (c.pt >= 1.95){ c.count = 0; snapPhoto(); }
+  } else if (c.phase === 'flash'){
+    if (c.pt > 0.3 && !c.ended) finishCine();
+  }
+  // the hero follows its stand-in
+  S.px = h.x; S.py = h.y; S.face = h.face; S.back = h.back; S.moving = h.moving;
+}
+function snapPhoto(){ cine.phase = 'flash'; cine.pt = 0; cine.flash = 1; Snd.sfx('shutter'); }
+function finishCine(){
+  cine.ended = true; S.done = true;
+  burst(TREE.x, TREE.y - 2, 50, ['#ffd23f', '#ff6f9f', '#7fd4ff', '#ffffff']);
+  showEnd();
+}
+function skipCine(){
+  const c = cine, h = c.hero, p = c.partner;
+  [h.x, h.y] = SPOT_HERO; [p.x, p.y] = SPOT_PARTNER; h.path = []; p.path = []; h.moving = p.moving = h.back = p.back = false;
+  c.hatT = 1; c.popped = true; c.count = 0;
+  S.px = h.x; S.py = h.y;
+  snapPhoto();
+}
+let HAT = null;
+function hatImg(){
+  if (HAT) return HAT;
+  // 16 x 13 Santa hat; row 10 lines up with the top of a cat sprite
+  const c = document.createElement('canvas'); c.width = 16; c.height = 13;
+  const g = c.getContext('2d');
+  const P = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+  for (let r = 0; r < 6; r++){
+    const y = 8 - r, w = 5 - r, cx = 8 + Math.round(r * 0.6);
+    P(cx - w - 1, y, w * 2 + 2, 1, '#3a1414'); if (w) P(cx - w, y, w * 2, 1, r === 1 ? '#c42f2f' : '#e03b3b');
+  }
+  P(10, 1, 4, 3, '#3a1414'); P(11, 1, 2, 2, '#ffffff');      // pom-pom
+  P(2, 9, 12, 3, '#3a1414'); P(3, 10, 10, 1, '#ffffff');     // brim
+  return HAT = c;
+}
+function drawHat(x, y, t){
+  // drops from above and lands on the head at t = 0.6
+  const p = Math.min(1, t / 0.6), drop = (1 - p) * (1 - p) * 90;
+  const X = Math.round(x * T / ART) * ART, Y = Math.round((y * T + 8) / ART) * ART;
+  ctx.drawImage(hatImg(), X - 16, Y - 32 - 20 - Math.round(drop / ART) * ART, 32, 26);
+}
+
+// ---------- tutorial: where the arrow points and what the hint says ----------
+function nearestNode(k){
+  return nodes.filter(n => n.k === k && n.stock > 0).sort((a, b) => Math.hypot(a.x - S.px, a.y - S.py) - Math.hypot(b.x - S.px, b.y - S.py))[0];
+}
+function affordableTile(){ return TILES.find(t => tileVisible(t) && cost(t) > 0 && S.money >= cost(t) - (S.paid[t.id] || 0)); }
+function goal(){
+  if (S.done || cine) return null;
+  const aff = affordableTile();
+  if (!has('t1')) return {x:4.8, y:8.8, msg:'走到發光的格子，免費拿到咖啡機'};
+  if (!has('t3')){
+    const m = MACH[0], st = machState('coffee');
+    const front = customers.find(c => c.state !== 'leave');
+    if (aff) return {x:aff.x, y:aff.y, msg:`錢夠了！站上去解鎖「${aff.name}」`};
+    if (S.prods.length) return {x:SHELF_ZONE.x, y:SHELF_ZONE.y, msg:'把咖啡放上展示架'};
+    if (front && front.state === 'wait' && S.shelf[front.want] > 0) return {x:REGISTER.x, y:REGISTER.y, msg:atRegister() ? '收銀中…客人正在付錢' : '站到收銀台，客人才會買'};
+    if (S.pile >= 6) return {x:PILE.x, y:PILE.y, msg:'錢掉在地上，去撿起來'};
+    if (st.out > 0) return {x:m.x, y:m.y + ZONE_DY, msg:'到咖啡機拿做好的咖啡'};
+    if (S.inv.bean > 0) return {x:m.x, y:m.y + ZONE_DY, msg:'把咖啡豆放進咖啡機'};
+    const n = nearestNode('tree');
+    if (n) return {x:n.x, y:n.y + 0.4, msg:'從後門出去，碰咖啡樹採咖啡豆'};
+    return null;
+  }
+  if (aff) return {x:aff.x, y:aff.y, msg:null};
+  return null;
+}
+
+// ---------- render ----------
+function resize(){
+  const dpr = Math.min(devicePixelRatio || 1, 3);
+  cv.width = Math.round(innerWidth * dpr); cv.height = Math.round(innerHeight * dpr);
+  // k = device pixels per art pixel, a whole number so the pixel art stays crisp.
+  // About 7 tiles across on a phone; on wide screens limit by height (about 11 tiles tall).
+  const k = Math.max(2, Math.min(Math.round(cv.width / (7.2 * 16)), Math.round(cv.height / (11 * 16))));
+  view = {dpr, k, D:k / ART};
+}
+addEventListener('resize', resize);
+
+function rr(x, y, w, h, r){ ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); }
+function text(s, x, y, size, color, weight){
+  ctx.font = `${weight || 800} ${size}px -apple-system,"PingFang TC","Noto Sans TC",sans-serif`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round'; ctx.lineWidth = size * 0.28; ctx.strokeStyle = 'rgba(40,25,15,.85)'; ctx.strokeText(s, x, y);
+  ctx.fillStyle = color || '#fff'; ctx.fillText(s, x, y);
+}
+// sprite drawn with its bottom-centre at world (x, y), snapped to the art-pixel grid
+function spr(img, x, y, sc){
+  sc = sc || 1;
+  const w = img.width * ART * sc, h = img.height * ART * sc;
+  ctx.drawImage(img, Math.round((x - w / 2) / ART) * ART, Math.round((y - h) / ART) * ART, w, h);
+}
+function iconAt(item, x, y, sc){  // item icon centred at world (x, y)
+  sc = sc || 1;
+  if (SP && SP.items[item]){ const s = 16 * sc; ctx.drawImage(SP.items[item], Math.round((x - s / 2) / ART) * ART, Math.round((y - s / 2) / ART) * ART, s, s); }
+  else { ctx.fillStyle = ITEMS[item].c; ctx.fillRect(x - 6, y - 6, 12, 12); }
+}
+function coinAt(x, y){
+  x = Math.round(x / ART) * ART; y = Math.round(y / ART) * ART;
+  ctx.fillStyle = '#a86a00'; ctx.fillRect(x - 6, y - 2, 12, 6);
+  ctx.fillStyle = '#ffd23f'; ctx.fillRect(x - 6, y - 4, 12, 6);
+  ctx.fillStyle = '#fff3a8'; ctx.fillRect(x - 4, y - 4, 4, 2);
+}
+function shadow(x, y, rw){ ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.beginPath(); ctx.ellipse(x, y, rw, rw * 0.38, 0, 0, 7); ctx.fill(); }
+
+function seeded(s){ return () => (s = s * 16807 % 2147483647) / 2147483647; }
+
+// Everything that never moves is painted once into an art-resolution canvas.
+let BG = null, bgKey = '';
+function buildBg(){
+  const c = document.createElement('canvas'); c.width = WW * 16; c.height = WH * 16;
+  const g = c.getContext('2d');
+  const R = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
+  const t = v => Math.round(v * 16);
+  const rnd = seeded(11);
+  // grass
+  R(0, 0, c.width, c.height, '#6db352');
+  for (let y = 0; y < WH; y++) for (let x = 0; x < WW; x++) if ((x * 7 + y * 13) % 5 === 0) R(t(x), t(y), 16, 16, '#68ad4d');
+  for (let i = 0; i < 700; i++) R(rnd() * c.width, rnd() * c.height, 1, 1, rnd() < 0.5 ? '#5a9c43' : '#86c96a');
+  for (let i = 0; i < 90; i++){ const x = rnd() * c.width | 0, y = rnd() * c.height | 0; R(x, y, 1, 2, '#4f8f3a'); R(x + 2, y - 1, 1, 3, '#4f8f3a'); R(x + 4, y, 1, 2, '#4f8f3a'); }
+  // coffee grove ground + path to the back door
+  R(t(3.3), t(0.3), t(10.4), t(4.9), '#5c9c45');
+  for (let i = 0; i < 160; i++) R(t(3.3) + rnd() * t(10.4), t(0.3) + rnd() * t(4.9), 2, 1, '#4e8a3a');
+  const path = (x0, y0, w, h) => {
+    R(x0, y0, w, h, '#d9c7a0');
+    for (let y = y0; y < y0 + h; y += 6) for (let x = x0 + ((y / 6) % 2) * 3; x < x0 + w - 2; x += 7) R(x, y + 1, 5, 4, '#e8d8b4');
+  };
+  path(t(7.95), 0, t(1.1), t(5.4));
+  // pasture
+  R(t(0.1), t(6), t(3.2), t(9.4), '#84c868');
+  for (let i = 0; i < 40; i++) R(t(0.1) + rnd() * t(3.2), t(6) + rnd() * t(9.4), 1, 2, '#5fa046');
+  // hay bale
+  R(t(0.4), t(14.3), 12, 8, '#d9b44a'); R(t(0.4), t(14.3) + 3, 12, 1, '#b8902e'); R(t(0.4) + 5, t(14.3), 1, 8, '#b8902e');
+  // coop yard + cane field
+  R(t(13.7), t(6), t(3.2), t(3.9), '#d8b878');
+  for (let i = 0; i < 70; i++) R(t(13.7) + rnd() * t(3.2), t(6) + rnd() * t(3.9), 2, 1, '#ead08f');
+  R(t(13.7), t(9.9), t(3.2), t(5.5), '#8f6c3e');
+  for (let y = t(9.9) + 3; y < t(15.4); y += 6) R(t(13.7), y, t(3.2), 2, '#7a5a30');
+  // fences round the two farm areas
+  const fence = (a) => {
+    const x0 = t(a.x), y0 = t(a.y), x1 = t(a.x + a.w), y1 = t(a.y + a.h);
+    R(x0, y0 + 2, x1 - x0, 1, '#a8744a'); R(x0, y1 - 3, x1 - x0, 1, '#a8744a');
+    R(x0, y0, 1, y1 - y0, '#a8744a'); R(x1 - 1, y0, 1, y1 - y0, '#a8744a');
+    for (let x = x0; x <= x1 - 2; x += 8){ R(x, y0, 2, 5, '#7a4e2c'); R(x, y1 - 5, 2, 5, '#7a4e2c'); }
+    for (let y = y0; y <= y1 - 2; y += 8){ R(x0, y, 2, 4, '#7a4e2c'); R(x1 - 2, y, 2, 4, '#7a4e2c'); }
+  };
+  AREAS.forEach(fence);
+  // path from the front door + terrace
+  path(t(DOOR_OUT[0] - 0.6), t(CAFE.y + CAFE.h), t(1.2), t(WH - CAFE.y - CAFE.h));
+  // café floor: wooden planks
+  const fx = t(CAFE.x), fy = t(CAFE.y), fw = t(CAFE.w), fh = t(CAFE.h);
+  R(fx - 2, fy, fw + 4, fh + 2, '#7a4e2c');
+  for (let y = 0, row = 0; y < fh; y += 6, row++){
+    R(fx, fy + y, fw, 6, row % 2 ? '#c98d5a' : '#c2854f');
+    R(fx, fy + y + 5, fw, 1, '#a86e3e');
+    for (let x = (row * 11) % 29; x < fw; x += 29) R(fx + x, fy + y, 1, 5, '#a86e3e');
+  }
+  // back wall with windows, door and wreaths
+  const wy = t(WALL.y0), wh = t(WALL.y1) - wy;
+  R(fx - 2, wy, fw + 4, wh, '#f6e7cc');
+  for (let x = fx; x < fx + fw; x += 6) R(x, wy + 3, 2, wh - 11, '#ecd5ae');
+  R(fx - 2, wy, fw + 4, 3, '#6b4226');
+  R(fx - 2, wy + wh - 8, fw + 4, 6, '#c98d5a'); R(fx - 2, wy + wh - 8, fw + 4, 1, '#a86e3e');
+  R(fx - 2, wy + wh - 2, fw + 4, 2, '#5a3a22');
+  for (const cxw of [4.5, 6.6, 10.4, 12.5]){
+    const x = t(cxw) - 9, y = wy + 5;
+    R(x, y, 18, 12, '#7a4e2c'); R(x + 1, y + 1, 16, 10, '#a9d8ff');
+    R(x + 1, y + 1, 16, 3, '#cde9ff'); R(x + 1, y + 8, 16, 3, '#ffffff');
+    R(x + 8, y + 1, 1, 10, '#7a4e2c'); R(x + 1, y + 5, 16, 1, '#7a4e2c');
+    R(x - 1, y + 11, 20, 2, '#8a5a34');
+  }
+  const dx0 = t(WALL.door0), dx1 = t(WALL.door1);
+  R(dx0, wy, dx1 - dx0, wh, '#d9c7a0'); R(dx0, wy, 2, wh, '#5a3a22'); R(dx1 - 2, wy, 2, wh, '#5a3a22'); R(dx0, wy, dx1 - dx0, 3, '#5a3a22');
+  for (const cxw of [5.55, 11.45]){
+    const x = t(cxw), y = wy + 9;
+    for (let a = 0; a < 6.28; a += 0.4){ R(x + Math.round(Math.cos(a) * 4), y + Math.round(Math.sin(a) * 4), 2, 2, a % 1.2 < 0.4 ? '#2a7a3a' : '#3d9a4a'); }
+    R(x - 1, y + 3, 3, 3, '#e03b3b'); R(x - 3, y + 4, 2, 2, '#e03b3b'); R(x + 2, y + 4, 2, 2, '#e03b3b');
+    R(x - 4, y - 3, 1, 1, '#e03b3b'); R(x + 4, y - 2, 1, 1, '#e03b3b');
+  }
+  // rugs: under the queue and under the Christmas tree
+  const qx = DOOR_OUT[0] - 0.75;
+  R(t(qx), t(12.6), t(1.5), t(7.3), '#e8c25a'); R(t(qx) + 1, t(12.6) + 1, t(1.5) - 2, t(7.3) - 2, '#b83a3a');
+  for (let y = t(12.6) + 4; y < t(19.9) - 3; y += 5) R(t(qx) + 4, y, t(1.5) - 8, 1, '#d9574f');
+  R(t(TREE.x - 1.8), t(TREE.y - 0.5), t(3.6), t(1.2), '#e8c25a'); R(t(TREE.x - 1.8) + 1, t(TREE.y - 0.5) + 1, t(3.6) - 2, t(1.2) - 2, '#2f7d4f');
+  for (let x = t(TREE.x - 1.8) + 3; x < t(TREE.x + 1.8) - 3; x += 6) R(x, t(TREE.y - 0.5) + 2, 2, 1, '#e8c25a');
+  // rug under the material crates
+  { const a = CRATE_AREA; R(t(a.x), t(a.y), t(a.w), t(a.h), '#5a3a22'); R(t(a.x) + 1, t(a.y) + 1, t(a.w) - 2, t(a.h) - 2, '#3f7a8c');
+    for (let y = t(a.y) + 3; y < t(a.y + a.h) - 2; y += 4) for (let x = t(a.x) + 3 + ((y >> 2) % 2) * 2; x < t(a.x + a.w) - 3; x += 4) R(x, y, 1, 1, '#4f8ea0'); }
+  // doormat
+  R(t(DOOR_OUT[0] - 0.5), t(CAFE.y + CAFE.h) - 2, t(1.0), 4, '#8a3a2a');
+  // flowers, bushes, snow and a snowman outside
+  const blocked = [CAFE, ...AREAS, {x:3.3, y:0.3, w:10.4, h:5.2}, {x:DOOR_OUT[0] - 0.8, y:20, w:1.6, h:5}, {x:0, y:WALL.y0 - 0.2, w:WW, h:1.6}];
+  const free = (x, y) => !blocked.some(b => x > b.x - 0.3 && x < b.x + b.w + 0.3 && y > b.y - 0.3 && y < b.y + b.h + 0.3);
+  if (SP){
+    for (let i = 0; i < 140; i++){
+      const x = rnd() * WW, y = rnd() * WH;
+      if (!free(x, y)) continue;
+      g.drawImage(SP.flowers[i % SP.flowers.length], t(x), t(y));
+    }
+    for (const [x, y] of [[3.0, 20.6], [7.0, 20.4], [8.0, 20.3], [9.2, 20.4], [11.0, 20.3], [12.4, 20.4], [0.4, 16.3], [1.6, 23.8], [16.0, 23.6], [10.2, 24.2], [3.3, 24.0], [15.9, 16.2], [14.2, 18.8], [0.3, 5.4], [15.8, 5.3]]){
+      g.drawImage(SP.bush, t(x), t(y));
+    }
+  }
+  for (let i = 0; i < 60; i++){ const x = rnd() * WW, y = 15.6 + rnd() * 9.2; if (free(x, y)) R(t(x), t(y), 3 + (rnd() * 3 | 0), 2, '#f4faff'); }
+  // snowman
+  const sm = (x, y, r) => { for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (i * i + j * j <= r * r) R(x + i, y + j, 1, 1, '#ffffff'); };
+  const sx = t(2.0), sy = t(19.4);
+  R(sx - 6, sy + 6, 13, 2, 'rgba(0,0,0,.15)');
+  sm(sx, sy, 6); sm(sx, sy - 9, 4);
+  R(sx - 2, sy - 10, 1, 1, '#222'); R(sx + 1, sy - 10, 1, 1, '#222'); R(sx - 1, sy - 8, 3, 1, '#ff8a3d');
+  R(sx - 4, sy - 6, 9, 2, '#e03b3b'); R(sx + 2, sy - 5, 2, 4, '#e03b3b');
+  R(sx - 3, sy - 15, 7, 2, '#2b2b33'); R(sx - 2, sy - 19, 5, 4, '#2b2b33');
+  R(sx, sy - 2, 1, 1, '#222'); R(sx, sy + 1, 1, 1, '#222');
+  BG = c;
+}
+
+function drawCatSprite(set, x, y, face, back, moving, walkT){
+  const frames = back ? (face < 0 ? set.backL : set.back) : (face < 0 ? set.frontL : set.front);
+  const step = moving ? Math.floor((walkT || 0) * 8) % 2 : 0;
+  const X = x * T, Y = y * T + 8;
+  shadow(X, Y - 1, 11);
+  spr(frames[step], X, Y - (step ? ART : 0));
+}
+// carried items: one column per kind, side by side above the head
+function drawCarry(x, y, inv, prods, bob){
+  const cols = [];
+  for (const r of RAW) if (inv[r] > 0) cols.push([r, inv[r]]);
+  const pc = {}; for (const p of prods) pc[p] = (pc[p] || 0) + 1;
+  for (const p of PRODS) if (pc[p]) cols.push([p, pc[p]]);
+  if (!cols.length) return;
+  const cw = 17, X0 = x * T - (cols.length - 1) * cw / 2, Y0 = y * T - 30 + (bob || 0);
+  cols.forEach(([k, n], i) => {
+    const X = X0 + i * cw, step = Math.min(6, 44 / n);
+    for (let j = 0; j < n; j++) iconAt(k, X, Y0 - j * step, 0.9);
+    text(String(n), X, Y0 - (n - 1) * step - 13, 8, '#fff');
+  });
+}
+function drawArrowDown(x, y, col){
+  // a chunky pixel arrow pointing down at (x, y)
+  const P = (a, b, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x + a * ART, y + b * ART, w * ART, h * ART); };
+  P(-4, -14, 8, 9, '#3a2414'); P(-7, -6, 14, 2, '#3a2414'); P(-6, -4, 12, 2, '#3a2414'); P(-4, -2, 8, 2, '#3a2414'); P(-2, 0, 4, 2, '#3a2414');
+  P(-3, -13, 6, 8, col); P(-6, -5, 12, 1, col); P(-5, -4, 10, 2, col); P(-3, -2, 6, 2, col); P(-1, 0, 2, 1, col);
+}
+
+let snow = [], hintMsg = '';
+function draw(){
+  const {dpr, D} = view;
+  const W = cv.width, H = cv.height;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.imageSmoothingEnabled = false;
+  ctx.fillStyle = '#4f8f3f'; ctx.fillRect(0, 0, W, H);
+  if (!SP) return;
+  const vw = W / D, vh = H / D;
+  const fx = cine ? cine.camX : S.px, fy = cine ? cine.camY : S.py;
+  let cx = fx * T - vw / 2, cy = fy * T - vh / 2;
+  cx = WW * T <= vw ? (WW * T - vw) / 2 : Math.max(0, Math.min(WW * T - vw, cx));
+  cy = WH * T <= vh ? (WH * T - vh) / 2 : Math.max(0, Math.min(WH * T - vh, cy));
+  const ox = -Math.round(cx * D), oy = -Math.round(cy * D);
+  ctx.setTransform(D, 0, 0, D, ox, oy);
+  if (!BG) buildBg();
+  ctx.drawImage(BG, 0, 0, WW * T, WH * T);
+  const now = S.elapsed;
+
+  // dine-in tables (drawn with the actors: the customer sits behind the table, facing south)
+  const tableActors = SEATS.slice(0, seatCount()).map(([x, y], i) => ({y:y + 0.15, f:() => {
+    const X = x * T, Y = y * T;
+    shadow(X, Y + 8, 16);
+    ctx.fillStyle = '#5a3a22'; ctx.fillRect(X - 2, Y + 2, 4, 8); ctx.fillRect(X - 8, Y + 8, 16, 2);
+    ctx.fillStyle = '#5a3a22'; ctx.fillRect(X - 16, Y - 8, 32, 12);
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(X - 14, Y - 6, 28, 8);
+    for (let k = 0; k < 7; k++) for (let j = 0; j < 2; j++) if ((k + j) % 2 === 0){ ctx.fillStyle = '#e05a5a'; ctx.fillRect(X - 14 + k * 4, Y - 6 + j * 4, 4, 4); }
+    ctx.fillStyle = '#c94a4a'; ctx.fillRect(X - 14, Y + 2, 28, 2);
+    ctx.fillStyle = '#ffd23f'; ctx.fillRect(X - 1, Y - 10, 2, 4);
+    // the food being eaten shrinks as it goes
+    const cu = customers.find(c => c.state === 'eat' && c.seat === i);
+    if (cu) iconAt(cu.want, X + 7, Y - 3, 0.4 + 0.5 * Math.max(0, cu.eatT / EAT_T));
+  }}));
+
+  // floor markings: pay tiles and interaction spots
+  for (const t of TILES){
+    if (!tileVisible(t)) continue;
+    const X = t.x * T, Y = t.y * T, paid = S.paid[t.id] || 0;
+    const ok = cost(t) === 0 || S.money >= cost(t) - paid;
+    const pulse = ok ? 1 + Math.sin(now * 6) * 0.06 : 1;
+    const w = 40 * pulse, h = 28 * pulse;
+    ctx.fillStyle = 'rgba(40,25,15,.6)'; rr(X - w / 2, Y - h / 2, w, h, 6); ctx.fill();
+    if (cost(t)){ ctx.fillStyle = 'rgba(255,210,63,.6)'; rr(X - w / 2, Y - h / 2, w * paid / cost(t), h, 6); ctx.fill(); }
+    ctx.strokeStyle = ok ? '#fff3a8' : '#ffd23f'; ctx.lineWidth = 2; ctx.setLineDash([4, 3]); ctx.lineDashOffset = -now * 12; rr(X - w / 2, Y - h / 2, w, h, 6); ctx.stroke(); ctx.setLineDash([]);
+    if (cost(t)) coinAt(X - 12, Y + 1);
+    text(cost(t) ? String(Math.ceil(cost(t) - paid)) : '免費', X + (cost(t) ? 4 : 0), Y, 10, '#ffd23f');
+    text(t.name, X, Y - 22, 8, '#fff');
+  }
+  const zone = (x, y, w, h, col) => { ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.setLineDash([4, 3]); rr(x * T - w / 2, y * T - h / 2, w, h, 5); ctx.stroke(); ctx.setLineDash([]); };
+  for (const m of MACH) if (has(m.tile)) zone(m.x, m.y + ZONE_DY, 30, 20, 'rgba(255,255,255,.65)');
+  zone(SHELF_ZONE.x, SHELF_ZONE.y, 34, 20, 'rgba(255,255,255,.65)');
+  const selling = has('t5') || atRegister();
+  zone(REGISTER.x, REGISTER.y, 30, 20, selling ? 'rgba(127,224,127,.95)' : 'rgba(255,210,63,.95)');
+  if (!has('t5')) text(selling ? '收銀中' : '站這裡收銀', REGISTER.x * T, REGISTER.y * T - 17, 7, selling ? '#9ff09f' : '#ffd23f');
+
+  // money pile
+  if (S.pile > 0){
+    const n = Math.min(24, Math.ceil(S.pile / 4));
+    for (let i = 0; i < n; i++){ const col = i % 4, row = Math.floor(i / 4); coinAt(PILE.x * T + (col - 1.5) * 7 + (row % 2) * 3, PILE.y * T + 4 - row * 3); }
+    text(String(S.pile), PILE.x * T, PILE.y * T + 14, 8, '#ffd23f');
+  }
+
+  // nodes in locked areas sit under the lock overlay
+  const lockedNodes = nodes.filter(n => { const a = areaOf(n.x, n.y); return a && areaLocked(a); });
+  const drawNode = n => {
+    const X = n.x * T + (n.hit ? Math.sin(n.hit * 60) * 2 : 0), Y = n.y * T;
+    if (n.k === 'tree'){ shadow(X, Y + 14, 14); spr(SP.tree[n.stock], X, Y + 16); }
+    else if (n.k === 'cane'){ shadow(X, Y + 12, 12); spr(SP.cane[n.stock], X, Y + 14); }
+    else if (n.k === 'cow'){
+      const bob = Math.sin(now * 2 + n.ph) > 0.7 ? -ART : 0;
+      shadow(X, Y + 12, 14); spr(SP.cow, X, Y + 14 + bob);
+      for (let i = 0; i < n.stock; i++) iconAt('milk', X - 12 + i * 12, Y - 26, 0.75);
+    } else if (n.k === 'hen'){
+      const hop = Math.abs(Math.sin(now * 3 + n.ph)) > 0.92 ? -2 * ART : 0;
+      const left = Math.sin(now * 0.6 + n.ph) > 0;
+      for (let i = 0; i < n.stock; i++) iconAt('egg', X - 10 + i * 10, Y + 14, 0.7);
+      shadow(X, Y + 10, 10); spr(left ? SP.henL : SP.hen, X, Y + 11 + hop);
+    }
+  };
+  lockedNodes.forEach(drawNode);
+  for (const a of AREAS) if (areaLocked(a)){
+    ctx.fillStyle = 'rgba(20,30,15,.62)'; ctx.fillRect(a.x * T, a.y * T, a.w * T, a.h * T);
+    const X = (a.x + a.w / 2) * T, Y = (a.y + a.h / 2) * T;
+    ctx.fillStyle = '#c9a23a'; ctx.fillRect(X - 8, Y - 32, 16, 12); ctx.strokeStyle = '#c9a23a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(X, Y - 32, 5, Math.PI, 0); ctx.stroke();
+    text(a.label, X, Y - 6, 10, '#fff');
+    text('買「' + a.need + '」', X, Y + 10, 7, '#ffd23f');
+    text('開放', X, Y + 21, 7, '#ffd23f');
+  }
+
+  // everything that stands up is drawn back to front
+  const actors = [...tableActors];
+  nodes.filter(n => !lockedNodes.includes(n)).forEach(n => actors.push({y:n.y + 0.4, f:() => drawNode(n)}));
+  for (const m of MACH){
+    if (!has(m.tile)) continue;
+    actors.push({y:m.y + 0.5, f:() => {
+      const st = machState(m.id), X = m.x * T, Y = m.y * T;
+      const shake = st.t > 0 ? (Math.floor(now * 20) % 2) * ART * 0.5 : 0;
+      shadow(X, Y + 18, 16); spr(SP.mach[m.id], X + shake, Y + 20);
+      // inputs waiting inside
+      const ks = Object.keys(m.need);
+      ks.forEach((k, i) => { const ix = X - (ks.length - 1) * 9 + i * 18; iconAt(k, ix, Y + 28, 0.6); text(String(st.in[k] || 0), ix + 6, Y + 32, 6, '#fff'); });
+      // progress bar
+      if (st.t > 0){ ctx.fillStyle = '#3a2414'; ctx.fillRect(X - 14, Y - 24, 28, 4); ctx.fillStyle = '#7fe07f'; ctx.fillRect(X - 13, Y - 23, 26 * st.t / makeT(), 2); }
+      // finished products stacked beside the machine
+      for (let i = 0; i < st.out; i++) iconAt(m.make, X + 22, Y + 12 - i * 5, 0.85);
+      // steam while working
+      if (st.t > 0) for (let i = 0; i < 3; i++){ const p = (now * 1.2 + i / 3) % 1; ctx.fillStyle = `rgba(255,255,255,${0.7 * (1 - p)})`; ctx.fillRect(X - 6 + i * 6 + Math.sin(p * 6 + i) * 2, Y - 22 - p * 18, 4, 4); }
+    }});
+  }
+  actors.push({y:COUNTER.y + 0.35, f:() => {
+    const X = COUNTER.x * T, Y = COUNTER.y * T, w = COUNTER.w * T, h = COUNTER.h * T;
+    ctx.fillStyle = '#5a3a22'; ctx.fillRect(X - 2, Y - 2, w + 4, h + 8);
+    ctx.fillStyle = '#d9a26a'; ctx.fillRect(X, Y, w, 8);
+    ctx.fillStyle = '#f0c088'; ctx.fillRect(X, Y, w, 2);
+    ctx.fillStyle = '#9a6238'; ctx.fillRect(X, Y + 8, w, h - 2);
+    for (let x = X + 8; x < X + w - 4; x += 16){ ctx.fillStyle = '#86532e'; ctx.fillRect(x, Y + 10, 10, h - 6); }
+    // garland on the counter front
+    for (let x = X + 4, i = 0; x < X + w; x += 10, i++){ ctx.fillStyle = '#2f8a4a'; ctx.fillRect(x - 3, Y + 8 + (i % 2) * 2, 8, 3); ctx.fillStyle = ['#e03b3b', '#ffd23f'][i % 2]; ctx.fillRect(x, Y + 10, 2, 2); }
+    // register
+    const RX = REGISTER.x * T;
+    ctx.fillStyle = '#2b2f36'; ctx.fillRect(RX - 10, Y - 10, 20, 14);
+    ctx.fillStyle = '#4a4f5a'; ctx.fillRect(RX - 8, Y - 8, 16, 6);
+    ctx.fillStyle = selling ? '#7fe07f' : '#3a6a3a'; ctx.fillRect(RX - 6, Y - 7, 12, 4);
+    ctx.fillStyle = '#c0c4cc'; ctx.fillRect(RX - 8, Y - 1, 16, 3);
+    // shelf: one stack per product
+    for (const p of availableProducts()){
+      const SX = SHELF_X[p] * T, n = S.shelf[p];
+      for (let j = 0; j < Math.min(n, 10); j++) iconAt(p, SX, Y + 2 - j * 3, 0.85);
+      text(String(n), SX, Y + 22, 6, n ? '#fff' : '#ffb0a0');
+    }
+  }});
+  if (has('t11')) actors.push({y:TREE.y + 0.3, f:() => {
+    const X = TREE.x * T, Y = TREE.y * T + 10;
+    shadow(X, Y - 2, 30);
+    const gift = (gx, gy, w, h, c, r) => {
+      const x0 = Math.round((X + gx - w / 2) / ART) * ART, y0 = Math.round((Y + gy - h) / ART) * ART;
+      ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.fillRect(x0, y0 + h, w, 2);
+      ctx.fillStyle = '#3a2414'; ctx.fillRect(x0 - 2, y0 - 2, w + 4, h + 4);
+      ctx.fillStyle = c; ctx.fillRect(x0, y0, w, h);
+      ctx.fillStyle = r; ctx.fillRect(x0 + w / 2 - 2, y0, 4, h); ctx.fillRect(x0, y0 + Math.round(h / 2 / ART) * ART - 2, w, 4);
+      ctx.fillRect(x0 + w / 2 - 6, y0 - 4, 4, 4); ctx.fillRect(x0 + w / 2 + 2, y0 - 4, 4, 4);
+    };
+    // presents behind the tree
+    gift(-34, -10, 16, 12, '#3a7ad9', '#ffd23f'); gift(34, -12, 14, 14, '#8fe37a', '#e03b3b'); gift(-18, -14, 12, 10, '#ffd23f', '#e03b3b');
+    spr(S.decorated ? SP.xmasBigLit : SP.xmasBig, X, Y);
+    // presents in front of it
+    gift(-40, 4, 16, 14, '#e03b3b', '#ffffff'); gift(-24, 8, 12, 10, '#b98cff', '#ffd23f'); gift(26, 8, 14, 12, '#ffffff', '#e03b3b');
+    gift(42, 4, 12, 16, '#ff6f9f', '#ffffff'); gift(14, 10, 10, 8, '#2f8a4a', '#ffd23f');
+    const spots = [[-20, -26], [20, -32], [-12, -50], [12, -58], [0, -74]];
+    spots.forEach(([ox2, oy2], i) => {
+      if (i < S.fancy.length){
+        // a newly made fancy cake flies from the cake machine to its spot
+        const h = hangs.find(h => h.i === i), p = h ? Math.min(1, h.t / HANG_T) : 1;
+        const x0 = h ? h.x0 * T : X + ox2, y0 = h ? h.y0 * T : Y + oy2;
+        const fx = x0 + (X + ox2 - x0) * p, fy = y0 + (Y + oy2 - y0) * p - Math.sin(p * Math.PI) * 40;
+        spr(SP.fancy[S.fancy[i]], fx, fy + 10);
+      } else { ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(X + ox2 - 4, Y + oy2 - 4, 8, 8); }
+    });
+    if (S.decorated) for (let i = 0; i < 10; i++){ const a = now * 2 + i * 0.63; ctx.fillStyle = ['#ffd23f', '#ffffff', '#ff6f9f'][i % 3]; ctx.fillRect(X + Math.cos(a) * 40, Y - 50 + Math.sin(a * 1.3) * 38, 3, 3); }
+    if (!S.decorated) text(`華麗蛋糕 ${S.fancy.length}/5`, X, Y + 20, 8, '#ffd23f');
+  }});
+  for (const cu of customers) actors.push({y:cu.y, f:() => {
+    const set = SP.customers[cu.pal];
+    const leaving = cu.state === 'leave';
+    if (cu.state === 'eat'){
+      // seated behind the table, facing south (the food is drawn with the table)
+      drawCatSprite(set, cu.x, cu.y, 1, false, false, 0);
+      if (Math.floor(now * 3) % 2) text('♪', cu.x * T + 10, cu.y * T - 34, 8, '#fff');
+      return;
+    }
+    drawCatSprite(set, cu.x, cu.y, 1, !leaving && cu.state === 'walk', cu.state !== 'wait', cu.walkT);
+    if (cu.state === 'toSeat') return;
+    if (!leaving){
+      const X = cu.x * T + 14, Y = cu.y * T - 30;
+      ctx.fillStyle = '#3a2414'; rr(X - 12, Y - 11, 24, 22, 6); ctx.fill();
+      ctx.fillStyle = '#ffffff'; rr(X - 11, Y - 10, 22, 20, 5); ctx.fill();
+      ctx.fillRect(X - 9, Y + 9, 4, 4);
+      iconAt(cu.want, X, Y, 1);
+    } else if (cu.happy) text('♥', cu.x * T, cu.y * T - 30 - (cu.walkT || 0) * 6, 10, '#ff6f9f');
+  }});
+  if (has('t5')) actors.push({y:REGISTER.y - 0.35, f:() => drawCatSprite(SP.staff, REGISTER.x, REGISTER.y - 0.35, 1, false, false, 0)});
+  // tips waiting on the tables
+  SEATS.slice(0, seatCount()).forEach(([x, y], i) => { if (S.tips[i] > 0) actors.push({y:y + 0.2, f:() => {
+    const n = Math.min(6, Math.ceil(S.tips[i] / 5));
+    for (let k = 0; k < n; k++) coinAt(x * T - 8 + (k % 3) * 8, y * T + 2 - Math.floor(k / 3) * 3);
+    text(String(S.tips[i]), x * T, y * T - 10 - Math.abs(Math.sin(now * 4)) * 3, 8, '#ffd23f');
+  }}); });
+  for (const r of RAW){
+    const cr = CRATES[r];
+    if (!has(cr.tile)) continue;
+    actors.push({y:cr.y + 0.2, f:() => {
+      const X = cr.x * T, Y = cr.y * T, n = S.crates[r];
+      shadow(X, Y + 12, 20);
+      ctx.fillStyle = '#4a2e1a'; ctx.fillRect(X - 19, Y - 10, 38, 22);
+      ctx.fillStyle = '#c08a58'; ctx.fillRect(X - 17, Y - 8, 34, 18);
+      ctx.fillStyle = '#9a6a3e'; ctx.fillRect(X - 17, Y - 1, 34, 2); ctx.fillRect(X - 17, Y + 6, 34, 2);
+      for (let j = 0; j < Math.min(n, 10); j++) iconAt(r, X - 12 + (j % 5) * 6, Y - 10 - Math.floor(j / 5) * 4, 0.6);
+      // name plate on the front
+      ctx.fillStyle = '#6b4226'; ctx.fillRect(X - 14, Y + 1, 28, 10);
+      text(ITEMS[r].n, X, Y + 6, 7, '#fff6df');
+      text(`${n}/${CRATE_MAX}`, X, Y + 19, 6, n >= CRATE_MAX ? '#ffb0a0' : '#fff');
+    }});
+  }
+  for (const g of gatherers) actors.push({y:g.y, f:() => {
+    drawCatSprite(SP.worker, g.x, g.y, g.face || 1, g.back, g.moving, g.walkT);
+    // straw hat so gatherers read differently from the indoor staff
+    const X = Math.round(g.x * T / ART) * ART, top = Math.round((g.y * T + 8 - 32) / ART) * ART;
+    ctx.fillStyle = '#7a5a20'; ctx.fillRect(X - 14, top + 4, 28, 4); ctx.fillRect(X - 8, top - 4, 16, 8);
+    ctx.fillStyle = '#e8c25a'; ctx.fillRect(X - 12, top + 4, 24, 2); ctx.fillRect(X - 6, top - 2, 12, 6);
+    ctx.fillStyle = '#e03b3b'; ctx.fillRect(X - 6, top + 2, 12, 2);
+    if (g.n > 0) drawCarry(g.x, g.y, {[g.item]: g.n}, [], 0);
+  }});
+  if (carrier) actors.push({y:carrier.y, f:() => {
+    drawCatSprite(SP.staff, carrier.x, carrier.y, carrier.face || 1, carrier.back, carrier.moving, carrier.walkT);
+    const pc = {}; for (const p of carrier.carry) pc[p] = (pc[p] || 0) + 1;
+    drawCarry(carrier.x, carrier.y, {}, carrier.carry, 0);
+  }});
+  for (const [x, y] of LAMPS) actors.push({y, f:() => spr(SP.lamp, x * T, y * T + 4)});
+  actors.push({y:S.py, f:() => {
+    drawCatSprite(SP.cats[S.hero] || SP.cats.tangtang, S.px, S.py, S.face, S.back, S.moving, S.elapsed);
+    if (cine && cine.hatT >= 0) drawHat(S.px, S.py, cine.hatT); else if (!cine) drawCarry(S.px, S.py, S.inv, S.prods, 0);
+  }});
+  if (cine) actors.push({y:cine.partner.y, f:() => {
+    const p = cine.partner;
+    drawCatSprite(SP.cats[partnerKey()], p.x, p.y, p.face, p.back, p.moving, p.walkT);
+    if (cine.hatT >= 0) drawHat(p.x, p.y, cine.hatT);
+  }});
+  actors.sort((a, b) => a.y - b.y).forEach(a => a.f());
+
+  // fairy lights along the top of the back wall
+  for (let x = CAFE.x * T + 6, i = 0; x < (CAFE.x + CAFE.w) * T - 4; x += 12, i++){
+    if (x > WALL.door0 * T - 4 && x < WALL.door1 * T + 4) continue;
+    const y = WALL.y0 * T + 8 + (i % 2) * 2, lit = (i + Math.floor(now * 2)) % 3 !== 0;
+    const col = ['#ff5c8a', '#ffd23f', '#7fd4ff', '#8fe37a'][i % 4];
+    ctx.fillStyle = '#2a5a2a'; ctx.fillRect(x - 6, y - 3, 12, 1);
+    if (lit){ ctx.fillStyle = col; ctx.globalAlpha = 0.25; ctx.fillRect(x - 4, y - 3, 8, 8); ctx.globalAlpha = 1; }
+    ctx.fillStyle = lit ? col : '#555'; ctx.fillRect(x - 2, y - 1, 4, 4);
+  }
+  // lamp glow
+  ctx.globalCompositeOperation = 'lighter';
+  for (const [x, y] of LAMPS){ const a = 0.10 + Math.sin(now * 3 + x) * 0.03; ctx.fillStyle = `rgba(255,220,140,${a})`; ctx.beginPath(); ctx.arc(x * T, y * T - 33, 9, 0, 7); ctx.fill(); ctx.beginPath(); ctx.arc(x * T, y * T - 33, 15, 0, 7); ctx.fill(); }
+  ctx.globalCompositeOperation = 'source-over';
+
+  // flying items and coins
+  for (const f of flies){
+    if (f.t < 0) continue;
+    const p = f.t / f.dur;
+    const x1 = f.follow === 'p' ? S.px : f.x1, y1 = f.follow === 'p' ? S.py - 1 : f.y1;
+    const x = (f.x0 + (x1 - f.x0) * p) * T, y = (f.y0 + (y1 - f.y0) * p) * T - Math.sin(p * Math.PI) * 26;
+    if (f.kind === 'coin') coinAt(x, y); else iconAt(f.kind, x, y, 0.9);
+  }
+  for (const p of sparks){ ctx.globalAlpha = Math.min(1, p.t * 2); ctx.fillStyle = p.c; ctx.fillRect(Math.round(p.x * T / ART) * ART, Math.round(p.y * T / ART) * ART, 4, 4); }
+  ctx.globalAlpha = 1;
+  for (const f of floats){ ctx.globalAlpha = Math.min(1, f.t * 2); text(f.text, f.x * T, f.y * T, 10, f.color); }
+  ctx.globalAlpha = 1;
+
+  // tutorial arrow
+  const gl = running ? goal() : null;
+  const msg = gl && gl.msg || '';
+  if (msg !== hintMsg){ hintMsg = msg; $('hint').textContent = msg; $('hint').classList.toggle('on', !!msg); }
+  if (gl){
+    const sx = gl.x * T * D + ox, sy = gl.y * T * D + oy;
+    const m = 40 * dpr;
+    if (sx > m && sx < W - m && sy > m * 2.5 && sy < H - m * 1.5){
+      drawArrowDown(gl.x * T, gl.y * T - 34 - Math.abs(Math.sin(now * 5)) * 8, '#ffd23f');
+    } else {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      const pcx = S.px * T * D + ox, pcy = S.py * T * D + oy;
+      const a = Math.atan2(sy - pcy, sx - pcx);
+      const ex = Math.max(m, Math.min(W - m, sx)), ey = Math.max(m * 2.5, Math.min(H - m * 1.5, sy));
+      ctx.translate(ex, ey); ctx.rotate(a);
+      const u = 3 * dpr;
+      ctx.fillStyle = '#3a2414'; ctx.beginPath(); ctx.moveTo(8 * u, 0); ctx.lineTo(-5 * u, -6 * u); ctx.lineTo(-5 * u, 6 * u); ctx.fill();
+      ctx.fillStyle = '#ffd23f'; ctx.beginPath(); ctx.moveTo(6 * u, 0); ctx.lineTo(-4 * u, -4.5 * u); ctx.lineTo(-4 * u, 4.5 * u); ctx.fill();
+    }
+  }
+
+  // falling snow (screen space)
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (!snow.length) for (let i = 0; i < 45; i++) snow.push({x:Math.random(), y:Math.random(), v:0.03 + Math.random() * 0.04, s:1 + (Math.random() * 2 | 0), ph:Math.random() * 6});
+  const k = view.k;
+  ctx.fillStyle = 'rgba(255,255,255,.85)';
+  for (const f of snow){
+    f.y += f.v * frameDt; if (f.y > 1.02){ f.y = -0.02; f.x = Math.random(); }
+    const x = (f.x + Math.sin(now * 0.8 + f.ph) * 0.01) * W, y = f.y * H;
+    ctx.fillRect(Math.round(x / k) * k, Math.round(y / k) * k, f.s * k * 0.5, f.s * k * 0.5);
+  }
+
+  // joystick
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (cine){
+    const sw = W / dpr, sh = H / dpr;
+    if (cine.count > 0){ const p = (cine.pt % 0.65) / 0.65; text(String(cine.count), sw / 2, sh * 0.3, 72 * (1.3 - p * 0.3), '#ffffff'); }
+    if (cine.flash > 0){ ctx.fillStyle = `rgba(255,255,255,${Math.min(1, cine.flash)})`; ctx.fillRect(0, 0, sw, sh); cine.flash = Math.max(0, cine.flash - frameDt * 1.1); }
+    if (!cine.ended && cine.t > 0.8 && cine.phase !== 'flash') text('點畫面跳過', sw / 2, sh - 40, 13, '#fff6df');
+  }
+  if (joy){
+    ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.beginPath(); ctx.arc(joy.x0, joy.y0, 46, 0, 7); ctx.fill();
+    const vx = joy.x - joy.x0, vy = joy.y - joy.y0, l = Math.hypot(vx, vy), kk = l > 40 ? 40 / l : 1;
+    ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.beginPath(); ctx.arc(joy.x0 + vx * kk, joy.y0 + vy * kk, 20, 0, 7); ctx.fill();
+  }
+}
+
+// ---------- loop ----------
+let last = 0, frameDt = 0;
+function frame(t){
+  frameDt = Math.min(0.05, (t - last) / 1000 || 0); last = t;
+  if (running && !document.hidden) update(frameDt);
+  draw(); updateHud();
+  requestAnimationFrame(frame);
+}
+// ---------- ending: a Christmas photo of both cats in Santa hats ----------
+function catWithHat(set){
+  // 16 x 26 canvas: Santa hat on rows 0-11, the cat below from row 10
+  const c = document.createElement('canvas'); c.width = 16; c.height = 26;
+  const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
+  g.drawImage(set.front[0], 0, 10);
+  g.drawImage(hatImg(), 0, 0);
+  return c;
+}
+function makePhoto(){
+  if (!SP) return;
+  const W = 96, H = 72, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
+  const R = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+  // wall, window with snow, garland
+  R(0, 0, W, 50, '#f6e7cc'); for (let x = 0; x < W; x += 6) R(x, 4, 2, 46, '#ecd5ae');
+  R(8, 10, 22, 16, '#7a4e2c'); R(9, 11, 20, 14, '#2b3d6b'); R(18, 11, 1, 14, '#7a4e2c'); R(9, 17, 20, 1, '#7a4e2c');
+  for (const [x, y] of [[11, 13], [15, 20], [22, 14], [26, 21], [13, 23], [24, 18]]) R(x, y, 1, 1, '#ffffff');
+  R(9, 23, 20, 2, '#ffffff');
+  R(68, 10, 20, 16, '#7a4e2c'); R(69, 11, 18, 14, '#2b3d6b'); R(77, 11, 1, 14, '#7a4e2c');
+  for (const [x, y] of [[71, 14], [74, 20], [81, 13], [84, 19]]) R(x, y, 1, 1, '#ffffff');
+  R(69, 23, 18, 2, '#ffffff');
+  for (let x = 2, i = 0; x < W; x += 6, i++){ R(x, 3 + (i % 2), 5, 2, '#2f8a4a'); R(x + 2, 5 + (i % 2), 2, 2, ['#ff5c8a', '#ffd23f', '#7fd4ff', '#8fe37a'][i % 4]); }
+  // floor
+  for (let y = 50, row = 0; y < H; y += 5, row++){ R(0, y, W, 5, row % 2 ? '#c98d5a' : '#c2854f'); R(0, y + 4, W, 1, '#a86e3e'); }
+  R(0, 50, W, 1, '#7a4e2c');
+  // the decorated tree, with the fancy cakes the player collected
+  const tx = 48, tb = 58;
+  g.drawImage(SP.xmasLit, tx - 13, tb - 34);
+  [[-8, -14], [6, -18], [-4, -24], [5, -9], [0, -30]].forEach(([ox, oy], i) => {
+    const f = SP.fancy[S.fancy[i] != null ? S.fancy[i] : i]; if (f) g.drawImage(f, tx + ox - 4, tb + oy - 4, 8, 8);
+  });
+  // presents
+  R(30, 56, 8, 7, '#3a7ad9'); R(33, 56, 2, 7, '#ffd23f'); R(30, 58, 8, 1, '#ffd23f');
+  R(58, 57, 7, 6, '#e03b3b'); R(61, 57, 1, 6, '#ffffff'); R(58, 59, 7, 1, '#ffffff');
+  // both cats, the chosen one on the left
+  const order = S.hero === 'bingbing' ? ['bingbing', 'tangtang'] : ['tangtang', 'bingbing'];
+  order.forEach((k, i) => {
+    const img = catWithHat(SP.cats[k]), x = i ? 56 : 8, y = H - 52 - 2;
+    g.fillStyle = 'rgba(0,0,0,.2)'; g.beginPath(); g.ellipse(x + 16, H - 3, 13, 3, 0, 0, 7); g.fill();
+    g.drawImage(img, x, y, 32, 52);
+  });
+  // snow sparkle
+  const r = seeded(5); for (let i = 0; i < 18; i++) R(Math.floor(r() * W), Math.floor(r() * 48), 1, 1, '#ffffff');
+  // scale up 4x so the saved picture stays sharp
+  // with a white strip at the bottom for the caption, like an instant photo
+  const big = document.createElement('canvas'); big.width = W * 4; big.height = H * 4 + 44;
+  const bg = big.getContext('2d'); bg.imageSmoothingEnabled = false;
+  bg.fillStyle = '#ffffff'; bg.fillRect(0, 0, big.width, big.height); bg.drawImage(c, 0, 0, W * 4, H * 4);
+  bg.font = '800 20px -apple-system,"PingFang TC","Noto Sans TC",sans-serif'; bg.textAlign = 'center'; bg.textBaseline = 'middle';
+  bg.fillStyle = '#4a2a12'; bg.fillText('Merry Christmas · 喵喵咖啡廳', big.width / 2, H * 4 + 23);
+  try { $('photo').src = big.toDataURL('image/png'); } catch(e) {}
+}
+function showEnd(){
+  Snd.song('xmas');
+  makePhoto();
+  $('endTime').textContent = fmt(S.elapsed);
+  const n = TILES.filter(t => has(t.id)).length;
+  $('endPct').textContent = `店面完成度 ${Math.round(n / TILES.length * 100)}%`;
+  $('ovEnd').hidden = false; save();
+}
+function showStart(){
+  const saved = load();
+  const canContinue = saved && !saved.done && (saved.elapsed || 0) > 1;
+  $('bStart').hidden = !canContinue;
+  if (canContinue) $('bStart').textContent = `繼續遊戲（${saved.hero === 'bingbing' ? '冰冰' : '糖糖'}）`;
+  $('pickLbl').textContent = canContinue ? '或選一隻貓從頭開始（會清除目前進度）' : '選一隻貓當店長（開始後不能換）';
+  $('ovStart').hidden = false; running = false;
+}
+function newGame(hero){
+  const test = !!($('testChk') && $('testChk').checked);
+  reset({hero, test, money: test ? TEST.money : 0}); save();
+  $('ovStart').hidden = true; $('ovEnd').hidden = true; running = true;
+}
+function start(data){
+  if (!SP && window.CatSprites) SP = window.CatSprites.build();
+  const saved = data && data.inv ? data : load();
+  reset(saved);
+  if (SP) [['cvA', 'tangtang'], ['cvB', 'bingbing']].forEach(([id, k]) => { const g = $(id).getContext && $(id).getContext('2d'); if (g){ g.imageSmoothingEnabled = false; g.drawImage(SP.cats[k].front[0], 0, 0); } });
+  resize(); requestAnimationFrame(frame);
+  if (data && data.inv){ $('ovStart').hidden = true; running = true; }
+  else showStart();
+  if (S.done) showEnd();
+}
+$('bStart').onclick = () => { Snd.init(); reset(load()); $('ovStart').hidden = true; running = true; };
+$('hA').onclick = () => { Snd.init(); newGame('tangtang'); };
+$('hB').onclick = () => { Snd.init(); newGame('bingbing'); };
+$('menuBtn').onclick = () => { running = false; $('ovConfirm').hidden = false; };
+$('bNo').onclick = () => { $('ovConfirm').hidden = true; running = true; };
+$('bYes').onclick = () => { try { localStorage.removeItem(SAVE_KEY); } catch(e) {} $('ovConfirm').hidden = true; showStart(); };
+$('bAgain').onclick = () => { try { localStorage.removeItem(SAVE_KEY); } catch(e) {} $('ovEnd').hidden = true; showStart(); };
+$('sndBtn').onclick = () => { Snd.init(); $('sndBtn').textContent = Snd.toggle() ? '聲音：開' : '聲音：關'; };
+$('sndBtn').textContent = Snd.on ? '聲音：開' : '聲音：關';
+addEventListener('visibilitychange', () => { if (document.hidden && S) save(); Snd.pause(document.hidden); });
+window.claude?.hot?.snapshot?.(() => S);
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>
